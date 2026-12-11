@@ -190,3 +190,7 @@ input[type=range] { width: 100%; accent-color: var(--vinho); margin: 4px 0 0; }
 .numeros b { display: block; font: 600 1.5rem var(--serif); font-variant-numeric: tabular-nums; }
 .numeros small { font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-2); }
 .detalhe { font-size: .84rem; color: var(--tinta-2); }
+
+/* sustenido e bemol bem visíveis */
+.t-nota .acid { font-family: "Segoe UI Symbol", "Noto Music", "Apple Symbols", "DejaVu Sans", serif; font-weight: 700; font-size: .9em; color: var(--vinho); margin-left: .04em; -webkit-text-stroke: .045em currentColor; }
+.t-dedo { font-size: 1.9rem; font-weight: 700; }

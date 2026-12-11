@@ -452,7 +452,7 @@ function geometria(W, H) {
   // pista larga: ocupa a maior parte da tela, sem passar de 1100 px
   const larg = Math.min(W - 16, Math.max(520, W * 0.64), 1100), x0 = (W - larg) / 2;
   const yToque = H - Math.max(88, Math.min(132, H * 0.15));
-  return { larg, x0, faixa: larg / 4, yToque, pxSeg: (yToque - 20) / 2.2 };
+  return { larg, x0, faixa: larg / 4, yToque, pxSeg: (yToque - 20) / 1.8 };
 }
 
 function avisar(l1, l2, grande = '') {
@@ -481,6 +481,32 @@ function rRect(ctx, x, y, w, h, r) {
   if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
 }
 
+// ♯ e ♭ desenhados à mão: grossos em qualquer fonte
+function desenharAcidente(ctx, sustenido, x, y, s, cor) {
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = cor; ctx.strokeStyle = cor;
+  if (sustenido) {
+    const v = s * 0.14;
+    ctx.fillRect(-s * 0.17 - v / 2, -s * 0.46, v, s * 0.96);
+    ctx.fillRect(s * 0.17 - v / 2, -s * 0.5, v, s * 0.96);
+    for (const dy of [-0.18, 0.18]) {
+      const h = s * 0.18, w = s * 0.4, inc = s * 0.08, c = dy * s;
+      ctx.beginPath();
+      ctx.moveTo(-w, c + inc + h / 2); ctx.lineTo(w, c - inc + h / 2);
+      ctx.lineTo(w, c - inc - h / 2); ctx.lineTo(-w, c + inc - h / 2);
+      ctx.closePath(); ctx.fill();
+    }
+  } else {
+    const v = s * 0.15;
+    ctx.fillRect(-s * 0.24, -s * 0.55, v, s * 1.02);
+    ctx.lineWidth = s * 0.16; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.16, s * 0.4);
+    ctx.bezierCurveTo(s * 0.5, s * 0.12, s * 0.42, -s * 0.24, -s * 0.16, -s * 0.02);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function desenhar(g) {
   const c = $('tela'), ctx = c.getContext('2d'), dpr = devicePixelRatio || 1;
   const W = c.clientWidth, H = c.clientHeight;
@@ -490,7 +516,7 @@ function desenhar(g) {
   const pxTick = pxSeg * 60 / J.tpm;
   const Y = t => yToque - (t - g) * pxTick;
   const agora = performance.now();
-  const cab = Math.max(40, Math.min(78, faixa * 0.36)), largN = Math.min(faixa * 0.72, cab * 2.5);
+  const cab = Math.max(54, Math.min(116, faixa * 0.46)), largN = Math.min(faixa * 0.84, cab * 2.1);
   const acesa = i => agora - J.aceso[i] < 150;
 
   // fundo e espelho de ébano
@@ -550,11 +576,21 @@ function desenhar(g) {
     ctx.fillStyle = cor;
     rRect(ctx, cx - largN / 2, yC - cab / 2, largN, cab, 4); ctx.fill();
     ctx.fillStyle = '#00000030'; ctx.fillRect(cx - largN / 2, yC + cab / 2 - 3, largN, 3);
-    ctx.fillStyle = errada ? '#8c8273' : '#17130f';
-    ctx.font = `700 ${Math.round(cab * 0.54)}px ${SERIF}`;
-    ctx.fillText(n.alto ? '↑' : String(n.dedo), cx, yC - cab * 0.1);
-    ctx.font = `600 ${Math.max(10, Math.round(cab * 0.21))}px ${SANS}`;
-    ctx.fillText(n.nome.toUpperCase(), cx, yC + cab * 0.31);
+    const tinta = errada ? '#8c8273' : '#17130f';
+    ctx.fillStyle = tinta;
+    ctx.font = `900 ${Math.round(cab * 0.66)}px ${SERIF}`;
+    ctx.fillText(n.alto ? '↑' : String(n.dedo), cx, yC - cab * 0.12);
+    ctx.font = `800 ${Math.max(13, Math.round(cab * 0.25))}px ${SANS}`;
+    ctx.fillText(n.nome.toUpperCase(), cx, yC + cab * 0.33);
+    // sustenido / bemol: selo grande no canto, para ver de longe
+    const acid = n.nome.includes('♯') ? 1 : n.nome.includes('♭') ? -1 : 0;
+    if (acid) {
+      const r = cab * 0.36, bx = cx + largN / 2 - r * 0.35, by = yC - cab / 2 + r * 0.25;
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2);
+      ctx.fillStyle = errada ? '#6b6258' : '#fffaf0'; ctx.fill();
+      ctx.lineWidth = Math.max(2.5, r * 0.14); ctx.strokeStyle = tinta; ctx.stroke();
+      desenharAcidente(ctx, acid > 0, bx, by, r * 1.25, tinta);
+    }
   }
 
   // as notas surgem do escuro no alto da pista
@@ -568,7 +604,7 @@ function desenhar(g) {
     const cx = x0 + faixa * (i + 0.5);
     if (acesa(i)) { ctx.fillStyle = CORES[i]; ctx.fillRect(cx - faixa * 0.4, yToque - 3, faixa * 0.8, 6); }
     ctx.fillStyle = acesa(i) ? CORES[i] : '#e8dfcc';
-    ctx.font = `600 ${Math.round(Math.min(22, 14 + faixa / 40))}px ${SERIF}`;
+    ctx.font = `800 ${Math.round(Math.min(30, 16 + faixa / 25))}px ${SERIF}`;
     ctx.fillText(NOMES[J.ins.cordas[i] % 12], cx, yToque + 24);
     if (op.modo !== 'mic') {
       ctx.fillStyle = '#7d7365'; ctx.font = `600 11px ${SANS}`;

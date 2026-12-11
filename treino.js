@@ -152,7 +152,7 @@ function proximoAlvo() {
   const a = T.alvos[T.i];
   $('tProg').textContent = `${T.i + 1} de ${T.alvos.length}`;
   $('tCorda').textContent = `corda ${NOMES[inst().cordas[a.corda] % 12]}`;
-  $('tNota').innerHTML = `${a.nome}<small>${a.oitava}</small>`;
+  $('tNota').innerHTML = `${a.nome.replace(/([♯♭]+)/, '<span class="acid">$1</span>')}<small>${a.oitava}</small>`;
   $('tDedo').textContent = a.rotulo;
   $('tLeitura').textContent = 'Toque a nota e segure.';
   $('tLeitura').className = 't-leitura';
