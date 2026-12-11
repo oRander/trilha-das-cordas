@@ -1,0 +1,592 @@
+// Trilha das Cordas: as notas da sua voz descem por 4 pistas (as cordas do instrumento), com o dedo
+// (0 a 4) e o nome da nota. O órgão faz a introdução e acompanha com as outras vozes.
+
+const $ = id => document.getElementById(id);
+const loja = {
+  ler(k, padrao) { try { const v = localStorage.getItem('cordas-' + k); return v === null ? padrao : JSON.parse(v); } catch { return padrao; } },
+  gravar(k, v) { try { localStorage.setItem('cordas-' + k, JSON.stringify(v)); } catch {} },
+};
+
+// ---------- Música ----------
+const NOMES = ['Dó', 'Dó♯', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Fá♯', 'Sol', 'Sol♯', 'Lá', 'Si♭', 'Si'];
+const LETRA_PT = { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' };
+// nome pela "classe tonal" (tpc) do MuseScore, que diz a grafia certa (si♭ e não lá♯)
+function nomePorTpc(tpc) {
+  const letra = 'FCGDAEB'[((tpc + 1) % 7 + 7) % 7];
+  const alt = Math.floor((tpc + 1) / 7) - 2;
+  return LETRA_PT[letra] + (alt > 0 ? '♯'.repeat(alt) : '♭'.repeat(-alt));
+}
+const nomeMidi = m => NOMES[((Math.round(m) % 12) + 12) % 12] + (Math.floor(Math.round(m) / 12) - 1);
+const VOZES = ['Soprano', 'Contralto', 'Tenor', 'Baixo'];
+const VALOR = { 'colcheia': 1, 'semínima': 2, 'semínima pontuada': 3, 'mínima': 4, 'mínima pontuada': 6, 'semibreve': 8 };
+
+// dedos: posição do dedo para cada distância (em semitons) da corda solta, na 1ª posição.
+// Violino e viola (quintas): 1 em +1/+2, 2 em +3/+4, 3 em +5/+6, 4 em +7.
+// Violoncelo: 1 em +1 (extensão)/+2, 2 em +3, 3 em +4, 4 em +5/+6 (extensão).
+// Contrabaixo (quartas): 1 em +1/+2, 2 em +3, 4 em +4.
+const INSTRUMENTOS = {
+  violino:     { nome: 'Violino',     ico: '🎻', cordas: [55, 62, 69, 76], dedos: [0, 1, 1, 2, 2, 3, 3, 4], voz: 0, desloc: 0 },
+  viola:       { nome: 'Viola',       ico: '🎻', cordas: [48, 55, 62, 69], dedos: [0, 1, 1, 2, 2, 3, 3, 4], voz: 1, desloc: 0 },
+  violoncelo:  { nome: 'Violoncelo',  ico: '🎻', cordas: [36, 43, 50, 57], dedos: [0, 1, 1, 2, 3, 4, 4],    voz: 3, desloc: 0, oitavaLivre: true },
+  contrabaixo: { nome: 'Contrabaixo', ico: '🎻', cordas: [28, 33, 38, 43], dedos: [0, 1, 1, 2, 4],          voz: 3, desloc: -12, oitavaLivre: true },
+};
+const CORES = ['#f0a640', '#43c0a8', '#5b8def', '#e0609a'];
+const TECLAS = ['d', 'f', 'j', 'k'];
+
+function dedilhar(m, inst) {
+  const c = inst.cordas, max = inst.dedos.length - 1;
+  for (let i = c.length - 1; i >= 0; i--) {
+    const o = m - c[i];
+    if (o >= 0 && o <= max) return { corda: i, dedo: inst.dedos[o], alto: false };
+  }
+  return { corda: c.length - 1, dedo: null, alto: true };   // acima da 1ª posição
+}
+
+// ---------- Hinos ----------
+const hinos = HINARIO5.map(([t, numero, titulo, compassos, figura, min, max]) => ({
+  key: `${t}${numero}`, numero, titulo, compassos, figura, min, max, arquivo: t === 'c' ? 'coro' : 'hino',
+  num: t === 'c' ? `C${numero}` : String(numero), rotulo: t === 'c' ? `Coro ${numero}` : `Hino ${numero}`,
+}));
+function figuraReal(h) {
+  const [n, d] = h.compassos[0].split('/').map(Number);
+  return d === 8 && n % 3 === 0 && n > 3 && h.figura === 'semínima' ? 'semínima pontuada' : h.figura;
+}
+const cachePartituras = new Map();
+function urlPartitura(h) {
+  return `https://raw.githubusercontent.com/eneiasramos/ccb-hinario-5-do/master/do/musescore/xml/${h.arquivo}-${h.numero}.mscx`;
+}
+
+// ---------- Opções ----------
+const op = Object.assign({
+  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, estrofes: '1',
+  intro: true, acomp: true, melodia: false, volume: 0.8,
+}, loja.ler('opcoes', {}));
+const salvarOpcoes = () => loja.gravar('opcoes', op);
+const inst = () => INSTRUMENTOS[op.inst];
+const vozAtual = () => op.vozes[op.inst] ?? inst().voz;
+mudarVolumeOrgao(op.volume);
+
+function renderMenu() {
+  $('instrumentos').innerHTML = Object.entries(INSTRUMENTOS).map(([k, i]) =>
+    `<button class="inst${k === op.inst ? ' ativo' : ''}" data-inst="${k}"><span class="ico">${i.ico}</span><span>${i.nome}</span>
+     <small>${i.cordas.map(m => NOMES[m % 12]).join(' ')}</small></button>`).join('');
+  $('voz').innerHTML = VOZES.map((v, i) => `<option value="${i}">${v}${i === inst().voz ? ' (comum para ' + inst().nome.toLowerCase() + ')' : ''}</option>`).join('');
+  $('voz').value = vozAtual();
+  const i = inst();
+  $('dicaCordas').textContent = `Pistas da esquerda para a direita: ${i.cordas.map(m => nomeMidi(m)).join(', ')}.` +
+    (i.desloc ? ' O contrabaixo soa uma oitava abaixo do que está escrito.' : '');
+  document.querySelectorAll('.modo').forEach(b => b.classList.toggle('ativo', b.dataset.modo === op.modo));
+  $('testeMic').hidden = op.modo !== 'mic';
+  $('optMelodia').closest('label').style.opacity = op.modo === 'mic' ? .5 : 1;
+  $('vel').value = op.vel; $('velTxt').textContent = op.vel + '%';
+  $('estrofes').value = op.estrofes;
+  $('optIntro').checked = op.intro; $('optAcomp').checked = op.acomp; $('optMelodia').checked = op.melodia;
+  $('volume').value = op.volume;
+  renderLista();
+}
+
+$('instrumentos').addEventListener('click', e => {
+  const b = e.target.closest('[data-inst]'); if (!b) return;
+  op.inst = b.dataset.inst; salvarOpcoes(); pararTesteMic(); renderMenu();
+});
+$('voz').addEventListener('change', () => { op.vozes[op.inst] = Number($('voz').value); salvarOpcoes(); renderLista(); });
+document.querySelectorAll('.modo').forEach(b => b.addEventListener('click', () => {
+  op.modo = b.dataset.modo; salvarOpcoes(); if (op.modo !== 'mic') pararTesteMic(); renderMenu();
+}));
+$('vel').addEventListener('input', () => { op.vel = Number($('vel').value); $('velTxt').textContent = op.vel + '%'; salvarOpcoes(); });
+$('estrofes').addEventListener('change', () => { op.estrofes = $('estrofes').value; salvarOpcoes(); });
+for (const [id, k] of [['optIntro', 'intro'], ['optAcomp', 'acomp'], ['optMelodia', 'melodia']])
+  $(id).addEventListener('change', () => { op[k] = $(id).checked; salvarOpcoes(); });
+$('volume').addEventListener('input', () => { op.volume = Number($('volume').value); mudarVolumeOrgao(op.volume); salvarOpcoes(); });
+
+// ---------- Lista de hinos ----------
+const chaveRecorde = h => `${h.key}|${op.inst}|${vozAtual()}|${op.modo}`;
+const estrelasTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+const semAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function renderLista() {
+  const q = semAcento($('busca').value.trim());
+  const recordes = loja.ler('recordes', {});
+  const achados = hinos.filter(h => !q || semAcento(`${h.num} ${h.titulo} ${h.rotulo}`).includes(q) || h.num.toLowerCase() === q);
+  $('lista').innerHTML = achados.length ? achados.map(h => {
+    const r = recordes[chaveRecorde(h)];
+    return `<li tabindex="0" data-key="${h.key}"><span class="num">${h.num}</span>
+      <span class="tit">${h.titulo}<small>${h.compassos.join(' · ')} · ${h.figura} ${h.min}–${h.max}</small></span>
+      <span class="est">${r ? estrelasTxt(r.estrelas) : ''}</span></li>`;
+  }).join('') : '<li class="vazio">Nenhum hino encontrado.</li>';
+}
+$('busca').addEventListener('input', renderLista);
+$('lista').addEventListener('click', e => { const li = e.target.closest('[data-key]'); if (li) jogar(hinos.find(h => h.key === li.dataset.key)); });
+$('lista').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.closest('[data-key]')?.click(); });
+
+// ---------- Teste do microfone (no menu) ----------
+let testeMic = false;
+$('bTesteMic').addEventListener('click', async () => {
+  if (testeMic) { pararTesteMic(); return; }
+  faixaMicrofone(inst().cordas);
+  if (!await ligarMicrofone()) { $('micLeitura').textContent = 'Não foi possível usar o microfone. Verifique a permissão do navegador.'; return; }
+  testeMic = true; $('bTesteMic').textContent = '■ Parar teste';
+  const passo = () => {
+    if (!testeMic) return;
+    const d = lerMicrofone();
+    if (d) {
+      const c = Math.round((d.midi - Math.round(d.midi)) * 100);
+      $('micLeitura').innerHTML = `Ouvindo: <b>${nomeMidi(d.midi)}</b> ${Math.abs(c) <= 10 ? '✓ afinado' : c > 0 ? `${c}¢ alto` : `${-c}¢ baixo`}`;
+    }
+    requestAnimationFrame(passo);
+  };
+  $('micLeitura').textContent = 'Toque uma nota…';
+  passo();
+});
+function pararTesteMic() {
+  if (!testeMic) return;
+  testeMic = false; desligarMicrofone();
+  $('bTesteMic').textContent = '🎤 Testar microfone';
+  $('micLeitura').textContent = 'Use fones de ouvido: assim o microfone escuta só você, e não o órgão.';
+}
+
+// ---------- Telas ----------
+function mostrarTela(qual) {
+  $('menu').hidden = qual !== 'menu';
+  $('jogo').hidden = qual === 'menu';
+  if (qual === 'menu') { $('pausa').hidden = true; $('resultado').hidden = true; renderLista(); }
+}
+
+// ---------- Preparação ----------
+let J = null;          // partida atual
+let pedido = 0;
+
+async function jogar(h) {
+  obterAudio();        // precisa acontecer no clique, para o navegador liberar o som
+  pararTesteMic();
+  const meu = ++pedido;
+  if (op.modo === 'mic') {
+    faixaMicrofone(inst().cordas);
+    if (!await ligarMicrofone()) {
+      alert('Não foi possível usar o microfone. Permita o acesso no navegador ou jogue sem microfone.');
+      return;
+    }
+  }
+  J = null;
+  mostrarTela('jogo');
+  $('hTitulo').textContent = `${h.num} · ${h.titulo}`; $('hSub').textContent = '';
+  $('hPontos').textContent = '0'; $('hCombo').textContent = '';
+  avisar('Carregando partitura…', '');
+  try {
+    let texto = cachePartituras.get(h.key);
+    if (!texto) {
+      const r = await fetch(urlPartitura(h));
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      texto = await r.text();
+      cachePartituras.set(h.key, texto);
+    }
+    if (meu !== pedido) return;
+    J = preparar(h, lerPartitura(texto));
+    comecar();
+  } catch (err) {
+    console.error(err);
+    if (meu !== pedido) return;
+    avisar('Não foi possível carregar este hino', 'Verifique a internet e tente de novo. Toque em ❚❚ para voltar.');
+    J = null;
+  }
+}
+
+function preparar(h, part) {
+  const ins = inst(), voz = vozAtual();
+  const fig = figuraReal(h), tempo = VALOR[fig] * 240;
+  const tpm = (h.min + h.max) / 2 * tempo * op.vel / 100;     // ticks por minuto
+  const estrofe2 = part.seq.find(s => s.estrofe > 1);
+  const tFim = op.estrofes === '1' && estrofe2 ? estrofe2.inicio : part.total;
+
+  // notas da voz escolhida (num acorde da mesma voz, a de cima para soprano/tenor e a de baixo para contralto/baixo)
+  const porT = new Map();
+  for (const n of part.notas) {
+    if (!n.partes?.includes(voz) || n.t >= tFim) continue;
+    const ant = porT.get(n.t);
+    if (!ant || (voz % 2 === 0 ? n.som > ant.som : n.som < ant.som)) porT.set(n.t, n);
+  }
+  const brutas = [...porT.values()].sort((a, b) => a.t - b.t);
+  const notas = brutas.map((n, i) => {
+    let m = n.som + ins.desloc;
+    while (m < ins.cordas[0]) m += 12;
+    const prox = brutas[i + 1]?.t ?? Infinity;
+    return { t: n.t, dur: Math.max(60, Math.min(n.dur, prox - n.t, tFim - n.t)), m, nome: nomePorTpc(n.tpc), ...dedilhar(m, ins) };
+  });
+
+  // órgão: introdução (todas as vozes, até o sinal *) e acompanhamento
+  const M0 = part.medidas[part.seq[0].m], s0 = part.seq[0];
+  const intro = op.intro && part.fimIntro > 0;
+  const L = intro ? part.fimIntro + tempo : nominal(M0.ts) + s0.pos0;
+  const eventos = [];
+  if (intro) for (const n of part.notas) {
+    if (n.t >= part.fimIntro) continue;
+    let dur = Math.min(n.dur, part.fimIntro - n.t);
+    if (n.t + n.dur >= part.fimIntro) dur = Math.min(dur * 1.6, dur + tempo * 0.8);
+    eventos.push({ g: n.t - L, dur, som: n.som, vol: 0.045 });
+  } else {
+    // sem introdução: um compasso de contagem
+    for (let k = 0; -L + k * tempo < -1; k++) eventos.push({ g: -L + k * tempo, clique: true, forte: (k * tempo) % nominal(M0.ts) === 0 });
+  }
+  const melodiaNoOrgao = op.melodia && op.modo !== 'mic';
+  if (op.acomp || melodiaNoOrgao) for (const n of part.notas) {
+    if (n.t >= tFim) continue;
+    const minha = n.partes?.includes(voz);
+    if (minha ? !melodiaNoOrgao : !op.acomp) continue;
+    eventos.push({ g: n.t, dur: Math.min(n.dur, tFim - n.t), som: n.som, vol: minha ? 0.06 : 0.035 });
+  }
+  eventos.sort((a, b) => a.g - b.g);
+
+  return { h, part, ins, voz, tpm, tempo, tFim, L, intro, notas, eventos, quadroId: 0 };
+}
+
+function comecar() {
+  Object.assign(J, {
+    gBase: -J.L, t0: audio.currentTime + 0.25, pausado: false, fim: false,
+    pEvento: 0, iPend: 0, pontos: 0, combo: 0, maxCombo: 0, cont: { perfeito: 0, bom: 0, erro: 0 },
+    efeitos: [], aceso: [0, 0, 0, 0], det: null, ultimoMic: null, afinacoes: [],
+  });
+  for (const n of J.notas) Object.assign(n, { estado: null, acerto: 0, primeiro: null, cents: [] });
+  silenciar();
+  $('pausa').hidden = true; $('resultado').hidden = true;
+  const nEst = J.part.seq.filter(s => s.inicio < J.tFim).reduce((a, s) => Math.max(a, s.estrofe), 1);
+  $('hSub').textContent = `${J.ins.nome} · ${VOZES[J.voz]} · ${op.modo === 'mic' ? '🎤 microfone' : '⌨️ teclado'} · ${op.vel}%` + (nEst > 1 ? ` · ${nEst} estrofes` : '');
+  const id = ++J.quadroId;
+  requestAnimationFrame(t => quadro(J, id));
+}
+
+// relógio do jogo, em ticks (480 = semínima), puxado pelo relógio do áudio
+const tickAgora = () => J.gBase + (audio.currentTime - J.t0) * J.tpm / 60;
+const seg = ticks => ticks * 60 / J.tpm;
+const ticks = s => s * J.tpm / 60;
+
+// ---------- Laço principal ----------
+function quadro(partida, id) {
+  if (J !== partida || J.fim || J.quadroId !== id) return;
+  requestAnimationFrame(() => quadro(partida, id));
+  if (J.pausado) { desenhar(J.gPausa); return; }
+  const g = tickAgora();
+  agendar(g);
+  const gv = g - ticks(latenciaSaida());     // o que se ouve e se vê agora
+  if (op.modo === 'mic') julgarMicrofone(gv);
+  varrerPerdidas(gv);
+  desenhar(gv);
+  atualizarHud(gv);
+  if (gv > J.tFim + J.tempo && J.iPend >= J.notas.length) terminar();
+}
+
+function agendar(g) {
+  const adiante = g + ticks(0.35);
+  while (J.pEvento < J.eventos.length && J.eventos[J.pEvento].g < adiante) {
+    const e = J.eventos[J.pEvento++];
+    if (e.g < g - ticks(0.05)) continue;
+    const quando = J.t0 + seg(e.g - J.gBase);
+    if (e.clique) somClique(e.forte, quando);
+    else tocarOrgao(e.som, quando, seg(e.dur) * 0.97, e.vol);
+  }
+}
+
+// ---------- Julgamento ----------
+const JANELA_TECLA = 0.13, PERFEITO_TECLA = 0.06;
+const MIC_ANTES = 0.15, MIC_DEPOIS = 0.14, PERFEITO_MIC = 0.16, ATRASO_MIC = 0.06;
+
+function apertar(corda) {
+  if (!J || J.pausado || J.fim || op.modo === 'mic') return;
+  J.aceso[corda] = performance.now();
+  const g = tickAgora() - ticks(latenciaSaida()), janela = ticks(JANELA_TECLA);
+  let melhor = null, dist = Infinity;
+  for (let i = J.iPend; i < J.notas.length; i++) {
+    const n = J.notas[i];
+    if (n.t > g + janela) break;
+    if (n.estado || n.corda !== corda) continue;
+    const d = Math.abs(n.t - g);
+    if (d <= janela && d < dist) { dist = d; melhor = n; }
+  }
+  if (melhor) acertou(melhor, seg(dist), g);
+  else if (g > -ticks(0.2)) efeito(corda, 'fora do tempo', '#8a7d6c');
+}
+
+function julgarMicrofone(gv) {
+  const det = lerMicrofone(), agora = audio.currentTime;
+  const dt = Math.min(0.1, agora - (J.ultimoMic ?? agora));
+  J.ultimoMic = agora; J.det = det;
+  if (det) { const c = dedilhar(Math.round(det.midi), J.ins); if (!c.alto) J.aceso[c.corda] = performance.now(); }
+  if (!det) return;
+  const gj = gv - ticks(ATRASO_MIC);
+  for (let i = J.iPend; i < J.notas.length; i++) {
+    const n = J.notas[i];
+    if (n.t - ticks(MIC_ANTES) > gj) break;
+    if (n.estado || gj > n.t + n.dur + ticks(MIC_DEPOIS)) continue;
+    let dif = det.midi - n.m;
+    if (J.ins.oitavaLivre) dif -= 12 * Math.round(dif / 12);   // graves: o microfone às vezes confunde a oitava
+    if (Math.abs(dif) > 0.5) continue;
+    if (n.primeiro === null) n.primeiro = gj;
+    n.acerto += dt; n.cents.push(dif * 100);
+    if (n.acerto >= Math.min(0.12, 0.4 * seg(n.dur))) acertou(n, Math.abs(seg(n.primeiro - n.t)), gv);
+  }
+}
+
+function varrerPerdidas(gv) {
+  const limite = op.modo === 'mic' ? null : ticks(JANELA_TECLA);
+  for (let i = J.iPend; i < J.notas.length; i++) {
+    const n = J.notas[i];
+    if (n.t > gv) break;
+    if (n.estado) continue;
+    const fim = limite === null ? n.t + n.dur + ticks(MIC_DEPOIS + ATRASO_MIC) : n.t + limite;
+    if (gv > fim) errou(n);
+  }
+  while (J.iPend < J.notas.length && J.notas[J.iPend].estado) J.iPend++;
+}
+
+function acertou(n, erroSeg, g) {
+  const mic = op.modo === 'mic';
+  const perfeito = erroSeg <= (mic ? PERFEITO_MIC : PERFEITO_TECLA);
+  n.estado = perfeito ? 'perfeito' : 'bom';
+  J.cont[n.estado]++;
+  J.combo++; J.maxCombo = Math.max(J.maxCombo, J.combo);
+  const mult = multiplicador();
+  let pts = (perfeito ? 100 : 60) * mult, texto = perfeito ? 'Perfeito!' : 'Bom';
+  if (mic && n.cents.length) {
+    const c = n.cents.reduce((a, b) => a + b, 0) / n.cents.length;
+    J.afinacoes.push(Math.abs(c));
+    if (Math.abs(c) <= 12) { pts += 20 * mult; texto += ' · afinado'; }
+    else texto += c > 0 ? ' · alto' : ' · baixo';
+  }
+  J.pontos += pts;
+  efeito(n.corda, texto, perfeito ? '#ffe08a' : '#cfe7ff');
+  if (!mic && !(op.melodia)) tocarCorda(n.m, null, Math.max(0.15, seg(n.t + n.dur - g)));
+}
+
+function errou(n) {
+  n.estado = 'erro';
+  J.cont.erro++; J.combo = 0;
+  efeito(n.corda, 'errou', '#e06a5f');
+}
+
+const multiplicador = () => Math.min(4, 1 + Math.floor(J.combo / 10));
+function efeito(corda, texto, cor) { J.efeitos.push({ corda, texto, cor, t: performance.now() }); }
+
+// ---------- Entrada ----------
+addEventListener('keydown', e => {
+  if ($('jogo').hidden || e.repeat) return;
+  const i = TECLAS.indexOf(e.key.toLowerCase());
+  if (i >= 0) { e.preventDefault(); apertar(i); }
+  else if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); if ($('resultado').hidden) alternarPausa(); }
+});
+$('tela').addEventListener('pointerdown', e => {
+  if (!J) return;
+  const r = $('tela').getBoundingClientRect(), x = e.clientX - r.left;
+  const { x0, larg } = geometria(r.width, r.height);
+  const corda = Math.floor((x - x0) / (larg / 4));
+  if (corda >= 0 && corda < 4) apertar(corda);
+});
+
+function alternarPausa() {
+  if (!J || J.fim) { if (!J) sair(); return; }
+  if (J.pausado) {
+    J.pausado = false;
+    J.gBase = J.gPausa; J.t0 = audio.currentTime + 0.4;
+    J.pEvento = J.eventos.findIndex(e => e.g >= J.gBase); if (J.pEvento < 0) J.pEvento = J.eventos.length;
+    J.ultimoMic = null;
+    $('pausa').hidden = true;
+  } else {
+    J.gPausa = tickAgora() - ticks(1);       // ao continuar, volta 1 segundo
+    J.pausado = true; silenciar();
+    for (const n of J.notas) if (!n.estado) Object.assign(n, { acerto: 0, primeiro: null, cents: [] });
+    $('pausa').hidden = false;
+  }
+}
+$('bPausa').addEventListener('click', alternarPausa);
+$('bContinuar').addEventListener('click', alternarPausa);
+$('bRecomecar').addEventListener('click', () => { if (J) comecar(); });
+$('bDeNovo').addEventListener('click', () => { if (J) comecar(); });
+function sair() {
+  pedido++;
+  if (J) { J.fim = true; J = null; }
+  silenciar(); desligarMicrofone();
+  mostrarTela('menu');
+}
+$('bSair').addEventListener('click', sair);
+$('bVoltar').addEventListener('click', sair);
+document.addEventListener('visibilitychange', () => { if (document.hidden && J && !J.pausado && !J.fim) alternarPausa(); });
+
+// ---------- Fim ----------
+function terminar() {
+  J.fim = true;
+  const total = J.notas.length || 1, { perfeito, bom, erro } = J.cont;
+  const acertos = (perfeito + bom) / total;
+  const estrelas = acertos >= 0.95 ? 3 : acertos >= 0.8 ? 2 : acertos >= 0.6 ? 1 : 0;
+  const recordes = loja.ler('recordes', {}), k = chaveRecorde(J.h), ant = recordes[k];
+  const novo = !ant || J.pontos > ant.pontos;
+  if (novo) { recordes[k] = { pontos: J.pontos, estrelas: Math.max(estrelas, ant?.estrelas || 0) }; loja.gravar('recordes', recordes); }
+  else if (estrelas > ant.estrelas) { ant.estrelas = estrelas; loja.gravar('recordes', recordes); }
+  $('rEstrelas').innerHTML = [0, 1, 2].map(i => `<span class="${i < estrelas ? '' : 'apagada'}">★</span>`).join('');
+  $('rTitulo').textContent = estrelas === 3 ? 'Excelente!' : estrelas === 2 ? 'Muito bem!' : estrelas === 1 ? 'Bom começo!' : 'Continue praticando!';
+  $('rRecorde').textContent = novo && ant ? '🏆 Novo recorde!' : ant ? `Recorde: ${ant.pontos.toLocaleString('pt-BR')} pontos` : '';
+  $('rPontos').textContent = J.pontos.toLocaleString('pt-BR');
+  $('rAcertos').textContent = Math.round(acertos * 100) + '%';
+  $('rCombo').textContent = J.maxCombo;
+  let det = `${perfeito} perfeitas · ${bom} boas · ${erro} erradas`;
+  if (J.afinacoes.length) det += ` · afinação média: ${Math.round(J.afinacoes.reduce((a, b) => a + b, 0) / J.afinacoes.length)} cents de diferença`;
+  $('rDetalhe').textContent = det;
+  $('resultado').hidden = false;
+}
+
+// ---------- Desenho ----------
+function geometria(W, H) {
+  const larg = Math.min(W - 24, 560), x0 = (W - larg) / 2;
+  const yToque = H - Math.max(96, H * 0.16);
+  return { larg, x0, faixa: larg / 4, yToque, pxSeg: (yToque - 80) / 2.3 };
+}
+
+function avisar(l1, l2, grande = '') {
+  $('aviso').innerHTML = (grande ? `<div class="grande">${grande}</div>` : '') + (l1 ? `<div class="linha1">${l1}</div>` : '') + (l2 ? `<div class="linha2">${l2}</div>` : '');
+}
+
+function atualizarHud(g) {
+  $('hPontos').textContent = J.pontos.toLocaleString('pt-BR');
+  const m = multiplicador();
+  $('hCombo').textContent = J.combo >= 3 ? `combo ${J.combo}${m > 1 ? ' · ×' + m : ''}` : '';
+  $('barra').style.width = `${Math.max(0, Math.min(100, g / J.tFim * 100))}%`;
+  if (g < 0) {
+    const faltam = Math.ceil(-g / J.tempo);
+    const conta = faltam <= 4 ? String(faltam) : '';
+    if (J.intro) avisar('🎹 Introdução no órgão', conta ? 'prepare o arco…' : 'escute e prepare-se', conta);
+    else avisar('Prepare-se', '', conta);
+  } else if (g < J.tempo * 1.5 && J.notas.length) avisar('', '', '');
+  else $('aviso').innerHTML = '';
+}
+
+function rRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+}
+
+function desenhar(g) {
+  const c = $('tela'), ctx = c.getContext('2d'), dpr = devicePixelRatio || 1;
+  const W = c.clientWidth, H = c.clientHeight;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const { larg, x0, faixa, yToque, pxSeg } = geometria(W, H);
+  const pxTick = pxSeg * 60 / J.tpm;
+  const Y = t => yToque - (t - g) * pxTick;
+  const agora = performance.now();
+
+  // braço do instrumento (fundo da pista)
+  const fundo = ctx.createLinearGradient(0, 0, 0, H);
+  fundo.addColorStop(0, '#0c0a08'); fundo.addColorStop(0.35, '#1d150e'); fundo.addColorStop(1, '#2a1d12');
+  ctx.fillStyle = fundo; ctx.fillRect(x0, 0, larg, H);
+  ctx.fillStyle = '#00000055'; ctx.fillRect(x0 - 3, 0, 3, H); ctx.fillRect(x0 + larg, 0, 3, H);
+
+  // linhas de compasso
+  ctx.strokeStyle = '#ffffff1c'; ctx.lineWidth = 1;
+  for (const s of J.part.seq) {
+    if (s.inicio >= J.tFim) break;
+    const y = Y(s.inicio);
+    if (y < 0 || y > yToque) continue;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + larg, y); ctx.stroke();
+  }
+
+  // cordas (mais grossas no grave)
+  for (let i = 0; i < 4; i++) {
+    const cx = x0 + faixa * (i + 0.5);
+    const aceso = agora - J.aceso[i] < 140;
+    ctx.strokeStyle = aceso ? CORES[i] : '#d9c7a866';
+    ctx.lineWidth = 3.4 - i * 0.6;
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+  }
+
+  // notas
+  const cabeca = Math.min(46, faixa * 0.55), largN = faixa * 0.78;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const n of J.notas) {
+    const yC = Y(n.t), yF = Y(n.t + n.dur) + 5;   // pequeno espaço entre notas seguidas
+    if (yC < -cabeca) break;
+    if (yF > H) continue;
+    const cx = x0 + faixa * (n.corda + 0.5);
+    const cor = n.estado === 'erro' ? '#5a5048' : CORES[n.corda];
+    const tocando = (n.estado === 'perfeito' || n.estado === 'bom') && g >= n.t && g <= n.t + n.dur;
+    // cauda (duração da nota)
+    const yBaseCauda = n.estado && n.estado !== 'erro' ? Math.min(yC, yToque) : yC;
+    if (yBaseCauda - yF > 4) {
+      ctx.globalAlpha = n.estado === 'erro' ? 0.35 : tocando ? 0.95 : 0.5;
+      ctx.fillStyle = cor;
+      rRect(ctx, cx - faixa * 0.11, yF, faixa * 0.22, yBaseCauda - yF, 6); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (n.estado && n.estado !== 'erro') {
+      if (tocando) {   // brilho no ponto de toque enquanto a nota soa
+        ctx.fillStyle = cor; ctx.globalAlpha = 0.35;
+        ctx.beginPath(); ctx.arc(cx, yToque, faixa * 0.46, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      }
+      continue;
+    }
+    // cabeça: dedo e nome da nota
+    ctx.fillStyle = cor;
+    ctx.shadowColor = n.estado ? 'transparent' : cor; ctx.shadowBlur = 12;
+    rRect(ctx, cx - largN / 2, yC - cabeca / 2, largN, cabeca, 12); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = n.estado === 'erro' ? '#9c9086' : '#1b1209';
+    ctx.font = `800 ${Math.round(cabeca * 0.5)}px system-ui, sans-serif`;
+    ctx.fillText(n.alto ? '↑' : String(n.dedo), cx, yC - cabeca * 0.12);
+    ctx.font = `700 ${Math.max(10, Math.round(cabeca * 0.24))}px system-ui, sans-serif`;
+    ctx.fillText(n.nome, cx, yC + cabeca * 0.3);
+  }
+
+  // linha de toque e "botões" das cordas
+  ctx.strokeStyle = '#f3e9dc88'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x0, yToque); ctx.lineTo(x0 + larg, yToque); ctx.stroke();
+  for (let i = 0; i < 4; i++) {
+    const cx = x0 + faixa * (i + 0.5), aceso = agora - J.aceso[i] < 140;
+    ctx.lineWidth = 3; ctx.strokeStyle = CORES[i];
+    ctx.fillStyle = aceso ? CORES[i] : '#0c0a08cc';
+    ctx.beginPath(); ctx.arc(cx, yToque, Math.min(28, faixa * 0.34), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = aceso ? '#1b1209' : '#f3e9dc';
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(NOMES[J.ins.cordas[i] % 12], cx, yToque);
+    if (op.modo !== 'mic') {
+      ctx.fillStyle = '#b9a891'; ctx.font = '600 12px system-ui, sans-serif';
+      ctx.fillText(TECLAS[i].toUpperCase(), cx, yToque + Math.min(28, faixa * 0.34) + 14);
+    }
+  }
+
+  // nota ouvida pelo microfone
+  if (op.modo === 'mic') {
+    const d = J.det;
+    ctx.font = '600 14px system-ui, sans-serif'; ctx.fillStyle = '#b9a891';
+    const y = Math.min(H - 16, yToque + 52);
+    if (d) {
+      const cts = Math.round((d.midi - Math.round(d.midi)) * 100);
+      ctx.fillStyle = Math.abs(cts) <= 12 ? '#6fd08c' : '#f3e9dc';
+      ctx.fillText(`ouvindo: ${nomeMidi(d.midi)} ${cts >= 0 ? '+' : ''}${cts}¢`, W / 2, y);
+    } else ctx.fillText('🎤 escutando…', W / 2, y);
+  }
+
+  // textos de acerto/erro
+  J.efeitos = J.efeitos.filter(e => agora - e.t < 700);
+  for (const e of J.efeitos) {
+    const k = (agora - e.t) / 700;
+    ctx.globalAlpha = 1 - k; ctx.fillStyle = e.cor;
+    ctx.font = '800 15px system-ui, sans-serif';
+    ctx.fillText(e.texto, x0 + faixa * (e.corda + 0.5), yToque - 44 - k * 30);
+  }
+  ctx.globalAlpha = 1;
+
+  // estrofe atual
+  if (g >= 0 && J.part.estrofes > 1) {
+    const s = segmentoDoTick(J.part, Math.min(g, J.tFim - 1));
+    ctx.textAlign = 'left'; ctx.fillStyle = '#b9a891'; ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText(`${s.estrofe}ª estrofe`, x0 + 8, 76);
+  }
+}
+
+// segmento da sequência que contém um instante
+function segmentoDoTick(part, tick) {
+  const s = part.seq;
+  let lo = 0, hi = s.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (s[mid].inicio <= tick) lo = mid; else hi = mid - 1; }
+  return s[lo];
+}
+
+addEventListener('resize', () => { if (J && J.pausado) desenhar(J.gPausa); });
+renderMenu();
