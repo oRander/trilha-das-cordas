@@ -58,7 +58,7 @@ function urlPartitura(h) {
 
 // ---------- Opções ----------
 const op = Object.assign({
-  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, estrofes: '1',
+  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, estrofes: '1', pausaEstrofe: '2',
   intro: true, acomp: true, melodia: false, volume: 0.8,
 }, loja.ler('opcoes', {}));
 const salvarOpcoes = () => loja.gravar('opcoes', op);
@@ -79,7 +79,7 @@ function renderMenu() {
   $('testeMic').hidden = op.modo !== 'mic';
   $('optMelodia').closest('label').style.opacity = op.modo === 'mic' ? .5 : 1;
   $('vel').value = op.vel; $('velTxt').textContent = op.vel + '%';
-  $('estrofes').value = op.estrofes;
+  $('estrofes').value = op.estrofes; $('pausaEstrofe').value = op.pausaEstrofe;
   $('optIntro').checked = op.intro; $('optAcomp').checked = op.acomp; $('optMelodia').checked = op.melodia;
   $('volume').value = op.volume;
   renderLista();
@@ -95,6 +95,7 @@ document.querySelectorAll('.modo').forEach(b => b.addEventListener('click', () =
 }));
 $('vel').addEventListener('input', () => { op.vel = Number($('vel').value); $('velTxt').textContent = op.vel + '%'; salvarOpcoes(); });
 $('estrofes').addEventListener('change', () => { op.estrofes = $('estrofes').value; salvarOpcoes(); });
+$('pausaEstrofe').addEventListener('change', () => { op.pausaEstrofe = $('pausaEstrofe').value; salvarOpcoes(); });
 for (const [id, k] of [['optIntro', 'intro'], ['optAcomp', 'acomp'], ['optMelodia', 'melodia']])
   $(id).addEventListener('change', () => { op[k] = $(id).checked; salvarOpcoes(); });
 $('volume').addEventListener('input', () => { op.volume = Number($('volume').value); mudarVolumeOrgao(op.volume); salvarOpcoes(); });
@@ -198,6 +199,16 @@ function preparar(h, part) {
   const estrofe2 = part.seq.find(s => s.estrofe > 1);
   const tFim = op.estrofes === '1' && estrofe2 ? estrofe2.inicio : part.total;
 
+  // pausa entre as estrofes: tudo o que vem depois de cada nova estrofe é empurrado no tempo do jogo
+  const pausas = [];
+  part.seq.forEach((s, k) => {
+    if (!k || s.estrofe === part.seq[k - 1].estrofe || s.inicio >= tFim) return;
+    const P = op.pausaEstrofe === 'compasso' ? nominal(part.medidas[s.m].ts) : Number(op.pausaEstrofe) * tempo;
+    if (P > 0) pausas.push({ t: s.inicio, P, estrofe: s.estrofe });
+  });
+  const noJogo = t => { let d = 0; for (const p of pausas) { if (t >= p.t - 1) d += p.P; else break; } return t + d; };
+  for (const p of pausas) { p.fim = noJogo(p.t); p.ini = p.fim - p.P; }
+
   // notas da voz escolhida (num acorde da mesma voz, a de cima para soprano/tenor e a de baixo para contralto/baixo)
   const porT = new Map();
   for (const n of part.notas) {
@@ -210,7 +221,7 @@ function preparar(h, part) {
     let m = n.som + ins.desloc;
     while (m < ins.cordas[0]) m += 12;
     const prox = brutas[i + 1]?.t ?? Infinity;
-    return { t: n.t, dur: Math.max(60, Math.min(n.dur, prox - n.t, tFim - n.t)), m, nome: nomePorTpc(n.tpc), ...dedilhar(m, ins) };
+    return { t: noJogo(n.t), dur: Math.max(60, Math.min(n.dur, prox - n.t, tFim - n.t)), m, nome: nomePorTpc(n.tpc), ...dedilhar(m, ins) };
   });
 
   // órgão: introdução (todas as vozes, até o sinal *) e acompanhamento
@@ -232,11 +243,11 @@ function preparar(h, part) {
     if (n.t >= tFim) continue;
     const minha = n.partes?.includes(voz);
     if (minha ? !melodiaNoOrgao : !op.acomp) continue;
-    eventos.push({ g: n.t, dur: Math.min(n.dur, tFim - n.t), som: n.som, vol: minha ? 0.06 : 0.035 });
+    eventos.push({ g: noJogo(n.t), dur: Math.min(n.dur, tFim - n.t), som: n.som, vol: minha ? 0.06 : 0.035 });
   }
   eventos.sort((a, b) => a.g - b.g);
 
-  return { h, part, ins, voz, tpm, tempo, tFim, L, intro, notas, eventos, quadroId: 0 };
+  return { h, part, ins, voz, tpm, tempo, tFim: noJogo(tFim), tFimPart: tFim, noJogo, pausas, L, intro, notas, eventos, quadroId: 0 };
 }
 
 function comecar() {
@@ -248,7 +259,7 @@ function comecar() {
   for (const n of J.notas) Object.assign(n, { estado: null, acerto: 0, primeiro: null, cents: [] });
   silenciar();
   $('pausa').hidden = true; $('resultado').hidden = true;
-  const nEst = J.part.seq.filter(s => s.inicio < J.tFim).reduce((a, s) => Math.max(a, s.estrofe), 1);
+  const nEst = J.part.seq.filter(s => s.inicio < J.tFimPart).reduce((a, s) => Math.max(a, s.estrofe), 1);
   $('hSub').textContent = `${J.ins.nome} · ${VOZES[J.voz]} · ${op.modo === 'mic' ? '🎤 microfone' : '⌨️ teclado'} · ${op.vel}%` + (nEst > 1 ? ` · ${nEst} estrofes` : '');
   const id = ++J.quadroId;
   requestAnimationFrame(t => quadro(J, id));
@@ -452,8 +463,11 @@ function atualizarHud(g) {
     const conta = faltam <= 4 ? String(faltam) : '';
     if (J.intro) avisar('🎹 Introdução no órgão', conta ? 'prepare o arco…' : 'escute e prepare-se', conta);
     else avisar('Prepare-se', '', conta);
-  } else if (g < J.tempo * 1.5 && J.notas.length) avisar('', '', '');
-  else $('aviso').innerHTML = '';
+  } else {
+    const p = J.pausas.find(p => g >= p.ini && g < p.fim);
+    if (p) avisar(`${p.estrofe}ª estrofe`, 'prepare o arco…', String(Math.ceil((p.fim - g) / J.tempo)));
+    else $('aviso').innerHTML = '';
+  }
 }
 
 function rRect(ctx, x, y, w, h, r) {
@@ -481,8 +495,8 @@ function desenhar(g) {
   // linhas de compasso
   ctx.strokeStyle = '#ffffff1c'; ctx.lineWidth = 1;
   for (const s of J.part.seq) {
-    if (s.inicio >= J.tFim) break;
-    const y = Y(s.inicio);
+    if (s.inicio >= J.tFimPart) break;
+    const y = Y(J.noJogo(s.inicio));
     if (y < 0 || y > yToque) continue;
     ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + larg, y); ctx.stroke();
   }
@@ -574,7 +588,7 @@ function desenhar(g) {
 
   // estrofe atual
   if (g >= 0 && J.part.estrofes > 1) {
-    const s = segmentoDoTick(J.part, Math.min(g, J.tFim - 1));
+    const s = { estrofe: [...J.pausas].reverse().find(p => g >= p.ini)?.estrofe ?? J.part.seq[0].estrofe };
     ctx.textAlign = 'left'; ctx.fillStyle = '#b9a891'; ctx.font = '600 13px system-ui, sans-serif';
     ctx.fillText(`${s.estrofe}ª estrofe`, x0 + 8, 76);
   }

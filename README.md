@@ -22,7 +22,7 @@ Jogo de ritmo para **violino, viola, violoncelo e contrabaixo** com os hinos do 
 - Notas acima da 1ª posição aparecem com ↑
 - Órgão sintetizado que faz a introdução do hino (até o sinal *) e acompanha com as outras vozes. Há uma opção para o órgão tocar também a sua voz, para aprender a melodia
 - Velocidade de 50% a 100% do andamento do hino
-- Só a 1ª estrofe ou o hino inteiro
+- Só a 1ª estrofe ou o hino inteiro, com uma pausa entre as estrofes (1 tempo, 2 tempos ou 1 compasso) e a contagem na tela para a próxima entrar
 - Pontos, combo com multiplicador (até ×4), bônus de afinação no modo microfone, estrelas e recorde por hino
 
 Funciona direto no navegador, sem instalar nada. Os recordes ficam salvos no próprio aparelho.
