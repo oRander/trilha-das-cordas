@@ -578,19 +578,23 @@ function desenhar(g) {
     ctx.fillStyle = '#00000030'; ctx.fillRect(cx - largN / 2, yC + cab / 2 - 3, largN, 3);
     const tinta = errada ? '#8c8273' : '#17130f';
     ctx.fillStyle = tinta;
-    ctx.font = `900 ${Math.round(cab * 0.66)}px ${SERIF}`;
-    ctx.fillText(n.alto ? '↑' : String(n.dedo), cx, yC - cab * 0.12);
-    ctx.font = `800 ${Math.max(13, Math.round(cab * 0.25))}px ${SANS}`;
-    ctx.fillText(n.nome.toUpperCase(), cx, yC + cab * 0.33);
-    // sustenido / bemol: selo grande no canto, para ver de longe
+    // sustenido / bemol grosso na frente do número do dedo
     const acid = n.nome.includes('♯') ? 1 : n.nome.includes('♭') ? -1 : 0;
+    ctx.font = `900 ${Math.round(cab * 0.66)}px ${SERIF}`;
+    const txt = n.alto ? '↑' : String(n.dedo), yD = yC - cab * 0.12;
     if (acid) {
-      const r = cab * 0.36, bx = cx + largN / 2 - r * 0.35, by = yC - cab / 2 + r * 0.25;
-      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2);
-      ctx.fillStyle = errada ? '#6b6258' : '#fffaf0'; ctx.fill();
-      ctx.lineWidth = Math.max(2.5, r * 0.14); ctx.strokeStyle = tinta; ctx.stroke();
-      desenharAcidente(ctx, acid > 0, bx, by, r * 1.25, tinta);
-    }
+      const s = cab * 0.56, wA = s * 0.62, wD = ctx.measureText(txt).width, gap = cab * 0.06;
+      const ini = cx - (wA + gap + wD) / 2;
+      desenharAcidente(ctx, acid > 0, ini + wA / 2, yD + (acid > 0 ? 0 : -s * 0.05), s, tinta);
+      ctx.textAlign = 'left'; ctx.fillText(txt, ini + wA + gap, yD); ctx.textAlign = 'center';
+    } else ctx.fillText(txt, cx, yD);
+    ctx.font = `800 ${Math.max(13, Math.round(cab * 0.25))}px ${SANS}`;
+    const nm = n.nome.replace(/[♯♭]+/, '').toUpperCase(), yN = yC + cab * 0.33;
+    if (acid) {
+      const s2 = cab * 0.24, w = ctx.measureText(nm).width, x1 = cx - (w + s2 * 0.75) / 2;
+      ctx.textAlign = 'left'; ctx.fillText(nm, x1, yN); ctx.textAlign = 'center';
+      desenharAcidente(ctx, acid > 0, x1 + w + s2 * 0.45, yN - s2 * 0.05, s2, tinta);
+    } else ctx.fillText(nm, cx, yN);
   }
 
   // as notas surgem do escuro no alto da pista
