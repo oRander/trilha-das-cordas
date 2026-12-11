@@ -20,9 +20,10 @@
     <p class="sobre">Hinário 5 · violino · viola · violoncelo · contrabaixo</p>
     <h1>Trilha das Cordas</h1>
     <p class="lide">As notas da sua voz descem pelas quatro cordas, com o dedo e o nome de cada uma. Toque na hora certa. O órgão faz a introdução e acompanha.</p>
+    <nav class="abas"><a href="#hinos">Hinos</a><a href="#dedos">Treino de dedos</a></nav>
   </header>
 
-  <main class="folha">
+  <main class="folha" id="painelHinos">
     <aside class="ajustes">
       <section>
         <h2>Instrumento</h2>
@@ -95,6 +96,75 @@
     </section>
   </main>
 
+  <main class="folha" id="painelDedos" hidden>
+    <aside class="ajustes">
+      <section>
+        <h2>Instrumento</h2>
+        <div id="tInstrumentos" class="segmentos"></div>
+      </section>
+      <section>
+        <h2>Exercício</h2>
+        <div id="tExercicios" class="modos"></div>
+      </section>
+      <section>
+        <h2>Ordem das notas</h2>
+        <div id="tOrdem" class="segmentos dois">
+          <button class="inst" data-ordem="sobe"><b>Sobe e desce</b></button>
+          <button class="inst" data-ordem="sorteada"><b>Sorteada</b></button>
+        </div>
+        <p class="nota" id="tOrdemNota" hidden>Este exercício é sempre sorteado.</p>
+      </section>
+      <section>
+        <h2>Rigor</h2>
+        <div id="tRigor" class="segmentos tres">
+          <button class="inst" data-rigor="leve"><b>Leve</b><small>±25¢</small></button>
+          <button class="inst" data-rigor="normal"><b>Normal</b><small>±15¢</small></button>
+          <button class="inst" data-rigor="exigente"><b>Exigente</b><small>±8¢</small></button>
+        </div>
+        <p class="nota" id="tRigorDesc"></p>
+      </section>
+    </aside>
+
+    <section class="palco">
+      <div id="tInicio" class="t-inicio">
+        <h2>Como funciona</h2>
+        <p>Aparece uma nota por vez, com a corda, o dedo e o lugar dele no braço. Toque e <strong>segure a nota afinada</strong> até a barra encher.</p>
+        <p>O treino observa <strong>onde o dedo cai na primeira tentativa</strong>, antes de você corrigir. Uma nota só conta como "certa de primeira" se o dedo já cair no lugar. No final, você vê um relatório de cada dedo: se ele costuma cair alto, baixo ou no lugar.</p>
+        <p>Use fone de ouvido e afine o instrumento antes. "Ouvir a nota" toca o som do alvo, mas aí aquela nota não conta como certa de primeira.</p>
+        <button id="tComecar" class="principal">Começar o treino</button>
+        <p id="tAviso" class="nota"></p>
+      </div>
+
+      <div id="tAtivo" hidden>
+        <div class="t-topo"><span id="tNome"></span><span id="tProg"></span></div>
+        <div class="t-corpo">
+          <canvas id="tBraco"></canvas>
+          <div class="t-alvo">
+            <p class="sobre" id="tCorda"></p>
+            <div class="t-nota" id="tNota"></div>
+            <div class="t-dedo" id="tDedo"></div>
+            <div class="afinador">
+              <div class="faixa" id="tFaixa"></div>
+              <div class="centro"></div>
+              <div class="agulha" id="tAgulha" hidden></div>
+            </div>
+            <div class="escala"><span>−50¢ baixo</span><span>0</span><span>alto +50¢</span></div>
+            <div class="t-leitura" id="tLeitura"></div>
+            <div class="segurar"><i id="tSegura"></i></div>
+            <div class="t-botoes">
+              <button id="tOuvir" class="secundario">Ouvir a nota</button>
+              <button id="tPular" class="link">Pular</button>
+              <button id="tParar" class="link">Encerrar</button>
+            </div>
+          </div>
+        </div>
+        <ol id="tHistorico" class="historico"></ol>
+      </div>
+
+      <div id="tRelatorio" class="relatorio" hidden></div>
+    </section>
+  </main>
+
   <footer class="rodape">
     Partituras do Hinário 5 em MuseScore por Enéias Ramos de Melo (<a href="https://github.com/eneiasramos/ccb-hinario-5-do" target="_blank" rel="noopener">ccb-hinario-5-do</a>), carregadas na hora em que você joga.
   </footer>
@@ -148,5 +218,6 @@
 <script src="leitor.js"></script>
 <script src="som.js"></script>
 <script src="jogo.js"></script>
+<script src="treino.js"></script>
 </body>
 </html>

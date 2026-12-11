@@ -25,6 +25,17 @@ Jogo de ritmo para **violino, viola, violoncelo e contrabaixo** com os hinos do 
 - Só a 1ª estrofe ou o hino inteiro, com uma pausa entre as estrofes (1 tempo, 2 tempos ou 1 compasso) e a contagem na tela para a próxima entrar
 - Pontos, combo com multiplicador (até ×4), bônus de afinação no modo microfone, estrelas e recorde por hino
 
+## Treino de dedos
+
+Uma aba para treinar o lugar de cada dedo, com o microfone:
+
+- Uma nota por vez, com a corda, o dedo (alto ou baixo) e o lugar dele desenhado no braço do instrumento. Enquanto você toca, uma marca mostra onde o seu dedo está em relação ao alvo
+- Para passar, é preciso segurar a nota afinada até a barra encher
+- O treino mede onde o dedo cai na primeira tentativa, antes de corrigir. Só conta como "certa de primeira" se o dedo já cair no lugar
+- Três níveis de rigor: leve (±25 cents), normal (±15 cents) e exigente (±8 cents)
+- Exercícios por padrão de dedos (2º dedo alto, 2º dedo baixo, 1º dedo baixo, 4º dedo...), escalas e tudo misturado, para os quatro instrumentos
+- Relatório no final, dedo por dedo: se ele cai no lugar, alto, baixo ou cada vez num lugar, com a dica do que corrigir
+
 Funciona direto no navegador, sem instalar nada. Os recordes ficam salvos no próprio aparelho.
 
 ## Créditos
