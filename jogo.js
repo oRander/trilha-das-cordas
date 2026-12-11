@@ -121,15 +121,20 @@ $('lista').addEventListener('click', e => { const li = e.target.closest('[data-k
 $('lista').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.closest('[data-key]')?.click(); });
 
 // ---------- Teste do microfone (no menu) ----------
+// posição do volume numa escala em decibéis (de -70 dB a -10 dB), para a barra do medidor
+const posNivel = v => Math.max(0, Math.min(100, (20 * Math.log10(Math.max(v, 1e-6)) + 70) / 60 * 100));
 let testeMic = false;
 $('bTesteMic').addEventListener('click', async () => {
   if (testeMic) { pararTesteMic(); return; }
   faixaMicrofone(inst().cordas);
   if (!await ligarMicrofone()) { $('micLeitura').textContent = 'Não foi possível usar o microfone. Verifique a permissão do navegador.'; return; }
-  testeMic = true; $('bTesteMic').textContent = 'Parar teste';
+  testeMic = true; $('bTesteMic').textContent = 'Parar teste'; $('micMedidor').hidden = false;
   const passo = () => {
     if (!testeMic) return;
     const d = lerMicrofone();
+    $('micNivel').style.width = posNivel(mic.nivel) + '%';
+    $('micNivel').classList.toggle('ok', mic.nivel >= mic.limiar);
+    $('micLimiar').style.left = posNivel(mic.limiar) + '%';
     if (d) {
       const c = Math.round((d.midi - Math.round(d.midi)) * 100);
       $('micLeitura').innerHTML = `Ouvindo: <b>${nomeMidi(d.midi)}</b> ${Math.abs(c) <= 10 ? '✓ afinado' : c > 0 ? `${c}¢ alto` : `${-c}¢ baixo`}`;
@@ -141,7 +146,7 @@ $('bTesteMic').addEventListener('click', async () => {
 });
 function pararTesteMic() {
   if (!testeMic) return;
-  testeMic = false; desligarMicrofone();
+  testeMic = false; desligarMicrofone(); $('micMedidor').hidden = true;
   $('bTesteMic').textContent = 'Testar microfone';
   $('micLeitura').textContent = 'Use fone de ouvido, para o microfone ouvir só você.';
 }
@@ -580,6 +585,14 @@ function desenhar(g) {
       ctx.fillStyle = Math.abs(cts) <= 12 ? '#93b98a' : '#e8dfcc';
       ctx.fillText(`ouvindo ${nomeMidi(d.midi)}  ${cts >= 0 ? '+' : '−'}${Math.abs(cts)} cents`, W / 2, y);
     } else { ctx.fillStyle = '#7d7365'; ctx.fillText('escutando…', W / 2, y); }
+    // medidor de volume do microfone, com a marca do limiar
+    const mw = Math.min(220, larg * 0.5), mx = W / 2 - mw / 2, my = y + 12;
+    if (my < H - 4) {
+      ctx.fillStyle = '#2a241e'; ctx.fillRect(mx, my, mw, 4);
+      ctx.fillStyle = mic.nivel >= mic.limiar ? '#93b98a' : '#7d7365';
+      ctx.fillRect(mx, my, mw * posNivel(mic.nivel) / 100, 4);
+      ctx.fillStyle = '#e8dfcc'; ctx.fillRect(mx + mw * posNivel(mic.limiar) / 100, my - 2, 2, 8);
+    }
   }
 
   // acerto e erro

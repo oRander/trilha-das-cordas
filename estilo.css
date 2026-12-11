@@ -61,6 +61,10 @@ input[type=range] { width: 100%; accent-color: var(--vinho); margin: 4px 0 0; }
 .modo span { display: block; font-size: .82rem; color: var(--tinta-2); line-height: 1.4; }
 .teste-mic { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-top: 10px; font-size: .82rem; color: var(--tinta-2); }
 .teste-mic b { color: var(--tinta); font: 600 1rem var(--serif); }
+.medidor { position: relative; flex-basis: 100%; height: 8px; background: var(--papel-2); border: 1px solid var(--fio); }
+.medidor i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--tinta-2); }
+.medidor i.ok { background: var(--vinho); }
+.medidor b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--tinta); }
 
 .caixas { display: grid; gap: 6px; }
 .caixas label { display: flex; gap: 9px; align-items: center; font-size: .92rem; }

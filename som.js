@@ -84,7 +84,8 @@ function somClique(forte, quando) {
 const latenciaSaida = () => audio ? (audio.outputLatency || 0) + (audio.baseLatency || 0) : 0;
 
 // ---------- Microfone ----------
-const mic = { ligado: false, stream: null, analisador: null, buf: null, ultimos: [], fMin: 50, fMax: 1500 };
+// ruido: nível do fundo (silêncio), medido sem parar; nivel: volume atual; limiar: a partir de onde é nota
+const mic = { ligado: false, stream: null, analisador: null, buf: null, ultimos: [], fMin: 50, fMax: 1500, ruido: 0.002, nivel: 0, limiar: 0.003 };
 
 async function ligarMicrofone() {
   if (mic.ligado) return true;
@@ -100,7 +101,7 @@ async function ligarMicrofone() {
   mic.analisador.fftSize = 4096;
   fonte.connect(mic.analisador);
   mic.buf = new Float32Array(mic.analisador.fftSize);
-  mic.ligado = true; mic.ultimos = [];
+  mic.ligado = true; mic.ultimos = []; mic.ruido = 0.002;
   return true;
 }
 
@@ -119,7 +120,13 @@ function faixaMicrofone(cordas) {
 function lerMicrofone() {
   if (!mic.ligado) return null;
   mic.analisador.getFloatTimeDomainData(mic.buf);
-  const f = detectarFrequencia(mic.buf, audio.sampleRate, mic.fMin, mic.fMax);
+  // volume e limiar automático: o ruído cai rápido para o mínimo e sobe devagar, então segue o silêncio entre as notas
+  let s = 0;
+  for (let i = 0; i < mic.buf.length; i++) s += mic.buf[i] * mic.buf[i];
+  mic.nivel = Math.sqrt(s / mic.buf.length);
+  mic.ruido = mic.nivel < mic.ruido ? mic.nivel : mic.ruido + (mic.nivel - mic.ruido) * 0.0015;
+  mic.limiar = Math.max(0.0004, mic.ruido * 3);
+  const f = detectarFrequencia(mic.buf, audio.sampleRate, mic.fMin, mic.fMax, mic.limiar);
   if (!f) { mic.ultimos = []; return null; }
   const m = 69 + 12 * Math.log2(f.freq / 440);
   mic.ultimos.push(m); if (mic.ultimos.length > 3) mic.ultimos.shift();
@@ -127,7 +134,7 @@ function lerMicrofone() {
   return { midi: med, forca: f.rms };
 }
 
-function detectarFrequencia(buf, taxa, fMin, fMax) {
+function detectarFrequencia(buf, taxa, fMin, fMax, limiar = 0.008) {
   const fator = Math.max(1, Math.min(4, Math.floor(taxa / (fMax * 20))));
   const n = Math.floor(buf.length / fator), x = new Float32Array(n);
   let rms = 0;
@@ -137,7 +144,7 @@ function detectarFrequencia(buf, taxa, fMin, fMax) {
     x[i] = s / fator; rms += x[i] * x[i];
   }
   rms = Math.sqrt(rms / n);
-  if (rms < 0.008) return null;
+  if (rms < limiar) return null;
   const tx = taxa / fator;
   const lagMin = Math.max(2, Math.floor(tx / fMax)), lagMax = Math.min(Math.floor(n / 2) - 2, Math.ceil(tx / fMin));
   const W = n - lagMax - 2;
