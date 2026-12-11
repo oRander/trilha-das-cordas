@@ -25,12 +25,13 @@ const VALOR = { 'colcheia': 1, 'semínima': 2, 'semínima pontuada': 3, 'mínima
 // Violoncelo: 1 em +1 (extensão)/+2, 2 em +3, 3 em +4, 4 em +5/+6 (extensão).
 // Contrabaixo (quartas): 1 em +1/+2, 2 em +3, 4 em +4.
 const INSTRUMENTOS = {
-  violino:     { nome: 'Violino',     ico: '🎻', cordas: [55, 62, 69, 76], dedos: [0, 1, 1, 2, 2, 3, 3, 4], voz: 0, desloc: 0 },
-  viola:       { nome: 'Viola',       ico: '🎻', cordas: [48, 55, 62, 69], dedos: [0, 1, 1, 2, 2, 3, 3, 4], voz: 1, desloc: 0 },
-  violoncelo:  { nome: 'Violoncelo',  ico: '🎻', cordas: [36, 43, 50, 57], dedos: [0, 1, 1, 2, 3, 4, 4],    voz: 3, desloc: 0, oitavaLivre: true },
-  contrabaixo: { nome: 'Contrabaixo', ico: '🎻', cordas: [28, 33, 38, 43], dedos: [0, 1, 1, 2, 4],          voz: 3, desloc: -12, oitavaLivre: true },
+  violino:     { nome: 'Violino',     cordas: [55, 62, 69, 76], dedos: [0, 1, 1, 2, 2, 3, 3, 4], voz: 0, desloc: 0 },
+  viola:       { nome: 'Viola',       cordas: [48, 55, 62, 69], dedos: [0, 1, 1, 2, 2, 3, 3, 4], voz: 1, desloc: 0 },
+  violoncelo:  { nome: 'Violoncelo',  cordas: [36, 43, 50, 57], dedos: [0, 1, 1, 2, 3, 4, 4],    voz: 3, desloc: 0, oitavaLivre: true },
+  contrabaixo: { nome: 'Contrabaixo', cordas: [28, 33, 38, 43], dedos: [0, 1, 1, 2, 4],          voz: 3, desloc: -12, oitavaLivre: true },
 };
-const CORES = ['#f0a640', '#43c0a8', '#5b8def', '#e0609a'];
+const CORES = ['#d9a441', '#93b98a', '#86a8cf', '#d17c86'];   // ocre, sálvia, azul-ardósia, rosa-vinho
+const SERIF = '"Fraunces", Georgia, serif', SANS = '"Public Sans", system-ui, sans-serif';
 const TECLAS = ['d', 'f', 'j', 'k'];
 
 function dedilhar(m, inst) {
@@ -68,8 +69,7 @@ mudarVolumeOrgao(op.volume);
 
 function renderMenu() {
   $('instrumentos').innerHTML = Object.entries(INSTRUMENTOS).map(([k, i]) =>
-    `<button class="inst${k === op.inst ? ' ativo' : ''}" data-inst="${k}"><span class="ico">${i.ico}</span><span>${i.nome}</span>
-     <small>${i.cordas.map(m => NOMES[m % 12]).join(' ')}</small></button>`).join('');
+    `<button class="inst${k === op.inst ? ' ativo' : ''}" data-inst="${k}"><b>${i.nome}</b><small>${i.cordas.map(m => NOMES[m % 12]).join(' ')}</small></button>`).join('');
   $('voz').innerHTML = VOZES.map((v, i) => `<option value="${i}">${v}${i === inst().voz ? ' (comum para ' + inst().nome.toLowerCase() + ')' : ''}</option>`).join('');
   $('voz').value = vozAtual();
   const i = inst();
@@ -102,7 +102,7 @@ $('volume').addEventListener('input', () => { op.volume = Number($('volume').val
 
 // ---------- Lista de hinos ----------
 const chaveRecorde = h => `${h.key}|${op.inst}|${vozAtual()}|${op.modo}`;
-const estrelasTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+const estrelasTxt = n => '★'.repeat(n) + `<i>${'★'.repeat(3 - n)}</i>`;
 const semAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function renderLista() {
@@ -112,8 +112,8 @@ function renderLista() {
   $('lista').innerHTML = achados.length ? achados.map(h => {
     const r = recordes[chaveRecorde(h)];
     return `<li tabindex="0" data-key="${h.key}"><span class="num">${h.num}</span>
-      <span class="tit">${h.titulo}<small>${h.compassos.join(' · ')} · ${h.figura} ${h.min}–${h.max}</small></span>
-      <span class="est">${r ? estrelasTxt(r.estrelas) : ''}</span></li>`;
+      <span class="tit">${h.titulo}</span><span class="pontilhado"></span>
+      <span class="meta">${h.compassos.join(' · ')}${r ? `<span class="est">${estrelasTxt(r.estrelas)}</span>` : ''}</span></li>`;
   }).join('') : '<li class="vazio">Nenhum hino encontrado.</li>';
 }
 $('busca').addEventListener('input', renderLista);
@@ -126,7 +126,7 @@ $('bTesteMic').addEventListener('click', async () => {
   if (testeMic) { pararTesteMic(); return; }
   faixaMicrofone(inst().cordas);
   if (!await ligarMicrofone()) { $('micLeitura').textContent = 'Não foi possível usar o microfone. Verifique a permissão do navegador.'; return; }
-  testeMic = true; $('bTesteMic').textContent = '■ Parar teste';
+  testeMic = true; $('bTesteMic').textContent = 'Parar teste';
   const passo = () => {
     if (!testeMic) return;
     const d = lerMicrofone();
@@ -142,8 +142,8 @@ $('bTesteMic').addEventListener('click', async () => {
 function pararTesteMic() {
   if (!testeMic) return;
   testeMic = false; desligarMicrofone();
-  $('bTesteMic').textContent = '🎤 Testar microfone';
-  $('micLeitura').textContent = 'Use fones de ouvido: assim o microfone escuta só você, e não o órgão.';
+  $('bTesteMic').textContent = 'Testar microfone';
+  $('micLeitura').textContent = 'Use fone de ouvido, para o microfone ouvir só você.';
 }
 
 // ---------- Telas ----------
@@ -260,7 +260,7 @@ function comecar() {
   silenciar();
   $('pausa').hidden = true; $('resultado').hidden = true;
   const nEst = J.part.seq.filter(s => s.inicio < J.tFimPart).reduce((a, s) => Math.max(a, s.estrofe), 1);
-  $('hSub').textContent = `${J.ins.nome} · ${VOZES[J.voz]} · ${op.modo === 'mic' ? '🎤 microfone' : '⌨️ teclado'} · ${op.vel}%` + (nEst > 1 ? ` · ${nEst} estrofes` : '');
+  $('hSub').textContent = `${J.ins.nome} · ${VOZES[J.voz]} · ${op.modo === 'mic' ? 'microfone' : 'teclado'} · ${op.vel}%` + (nEst > 1 ? ` · ${nEst} estrofes` : '');
   const id = ++J.quadroId;
   requestAnimationFrame(t => quadro(J, id));
 }
@@ -313,7 +313,7 @@ function apertar(corda) {
     if (d <= janela && d < dist) { dist = d; melhor = n; }
   }
   if (melhor) acertou(melhor, seg(dist), g);
-  else if (g > -ticks(0.2)) efeito(corda, 'fora do tempo', '#8a7d6c');
+  else if (g > -ticks(0.2)) efeito(corda, 'fora do tempo', '#8c8273');
 }
 
 function julgarMicrofone(gv) {
@@ -363,14 +363,14 @@ function acertou(n, erroSeg, g) {
     else texto += c > 0 ? ' · alto' : ' · baixo';
   }
   J.pontos += pts;
-  efeito(n.corda, texto, perfeito ? '#ffe08a' : '#cfe7ff');
+  efeito(n.corda, texto, perfeito ? '#f1d58a' : '#e8dfcc');
   if (!mic && !(op.melodia)) tocarCorda(n.m, null, Math.max(0.15, seg(n.t + n.dur - g)));
 }
 
 function errou(n) {
   n.estado = 'erro';
   J.cont.erro++; J.combo = 0;
-  efeito(n.corda, 'errou', '#e06a5f');
+  efeito(n.corda, 'errou', '#c96a5e');
 }
 
 const multiplicador = () => Math.min(4, 1 + Math.floor(J.combo / 10));
@@ -432,7 +432,7 @@ function terminar() {
   else if (estrelas > ant.estrelas) { ant.estrelas = estrelas; loja.gravar('recordes', recordes); }
   $('rEstrelas').innerHTML = [0, 1, 2].map(i => `<span class="${i < estrelas ? '' : 'apagada'}">★</span>`).join('');
   $('rTitulo').textContent = estrelas === 3 ? 'Excelente!' : estrelas === 2 ? 'Muito bem!' : estrelas === 1 ? 'Bom começo!' : 'Continue praticando!';
-  $('rRecorde').textContent = novo && ant ? '🏆 Novo recorde!' : ant ? `Recorde: ${ant.pontos.toLocaleString('pt-BR')} pontos` : '';
+  $('rRecorde').textContent = novo && ant ? 'Novo recorde' : ant ? `Recorde: ${ant.pontos.toLocaleString('pt-BR')} pontos` : '';
   $('rPontos').textContent = J.pontos.toLocaleString('pt-BR');
   $('rAcertos').textContent = Math.round(acertos * 100) + '%';
   $('rCombo').textContent = J.maxCombo;
@@ -444,9 +444,10 @@ function terminar() {
 
 // ---------- Desenho ----------
 function geometria(W, H) {
-  const larg = Math.min(W - 24, 560), x0 = (W - larg) / 2;
-  const yToque = H - Math.max(96, H * 0.16);
-  return { larg, x0, faixa: larg / 4, yToque, pxSeg: (yToque - 80) / 2.3 };
+  // pista larga: ocupa a maior parte da tela, sem passar de 1100 px
+  const larg = Math.min(W - 16, Math.max(520, W * 0.64), 1100), x0 = (W - larg) / 2;
+  const yToque = H - Math.max(88, Math.min(132, H * 0.15));
+  return { larg, x0, faixa: larg / 4, yToque, pxSeg: (yToque - 20) / 2.2 };
 }
 
 function avisar(l1, l2, grande = '') {
@@ -461,11 +462,11 @@ function atualizarHud(g) {
   if (g < 0) {
     const faltam = Math.ceil(-g / J.tempo);
     const conta = faltam <= 4 ? String(faltam) : '';
-    if (J.intro) avisar('🎹 Introdução no órgão', conta ? 'prepare o arco…' : 'escute e prepare-se', conta);
+    if (J.intro) avisar('Introdução ao órgão', conta ? 'prepare o arco' : 'escute e prepare-se', conta);
     else avisar('Prepare-se', '', conta);
   } else {
     const p = J.pausas.find(p => g >= p.ini && g < p.fim);
-    if (p) avisar(`${p.estrofe}ª estrofe`, 'prepare o arco…', String(Math.ceil((p.fim - g) / J.tempo)));
+    if (p) avisar(`${p.estrofe}ª estrofe`, 'prepare o arco', String(Math.ceil((p.fim - g) / J.tempo)));
     else $('aviso').innerHTML = '';
   }
 }
@@ -480,117 +481,122 @@ function desenhar(g) {
   const W = c.clientWidth, H = c.clientHeight;
   if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
   const { larg, x0, faixa, yToque, pxSeg } = geometria(W, H);
   const pxTick = pxSeg * 60 / J.tpm;
   const Y = t => yToque - (t - g) * pxTick;
   const agora = performance.now();
+  const cab = Math.max(40, Math.min(78, faixa * 0.36)), largN = Math.min(faixa * 0.72, cab * 2.5);
+  const acesa = i => agora - J.aceso[i] < 150;
 
-  // braço do instrumento (fundo da pista)
-  const fundo = ctx.createLinearGradient(0, 0, 0, H);
-  fundo.addColorStop(0, '#0c0a08'); fundo.addColorStop(0.35, '#1d150e'); fundo.addColorStop(1, '#2a1d12');
-  ctx.fillStyle = fundo; ctx.fillRect(x0, 0, larg, H);
-  ctx.fillStyle = '#00000055'; ctx.fillRect(x0 - 3, 0, 3, H); ctx.fillRect(x0 + larg, 0, 3, H);
+  // fundo e espelho de ébano
+  ctx.fillStyle = '#0d0b09'; ctx.fillRect(0, 0, W, H);
+  const ebano = ctx.createLinearGradient(x0, 0, x0 + larg, 0);
+  ebano.addColorStop(0, '#15120f'); ebano.addColorStop(0.5, '#211c17'); ebano.addColorStop(1, '#15120f');
+  ctx.fillStyle = ebano; ctx.fillRect(x0, 0, larg, H);
+  ctx.fillStyle = '#3a2e22'; ctx.fillRect(x0 - 2, 0, 2, H); ctx.fillRect(x0 + larg, 0, 2, H);
+
+  // luz na pista da corda que está soando
+  for (let i = 0; i < 4; i++) if (acesa(i)) {
+    const luz = ctx.createLinearGradient(0, yToque, 0, yToque - H * 0.45);
+    luz.addColorStop(0, CORES[i] + '40'); luz.addColorStop(1, CORES[i] + '00');
+    ctx.fillStyle = luz; ctx.fillRect(x0 + faixa * i, yToque - H * 0.45, faixa, H * 0.45);
+  }
 
   // linhas de compasso
-  ctx.strokeStyle = '#ffffff1c'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#ffffff12'; ctx.lineWidth = 1;
   for (const s of J.part.seq) {
     if (s.inicio >= J.tFimPart) break;
     const y = Y(J.noJogo(s.inicio));
     if (y < 0 || y > yToque) continue;
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + larg, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x0 + larg, Math.round(y) + 0.5); ctx.stroke();
   }
 
-  // cordas (mais grossas no grave)
+  // cordas: mais grossas no grave
+  const esp = Math.max(0.8, Math.min(1.4, faixa / 180));
   for (let i = 0; i < 4; i++) {
     const cx = x0 + faixa * (i + 0.5);
-    const aceso = agora - J.aceso[i] < 140;
-    ctx.strokeStyle = aceso ? CORES[i] : '#d9c7a866';
-    ctx.lineWidth = 3.4 - i * 0.6;
-    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+    ctx.strokeStyle = acesa(i) ? CORES[i] : '#a99f8f';
+    ctx.globalAlpha = acesa(i) ? 1 : 0.5;
+    ctx.lineWidth = (3.6 - i * 0.7) * esp;
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, yToque); ctx.stroke();
   }
+  ctx.globalAlpha = 1;
 
   // notas
-  const cabeca = Math.min(46, faixa * 0.55), largN = faixa * 0.78;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const n of J.notas) {
-    const yC = Y(n.t), yF = Y(n.t + n.dur) + 5;   // pequeno espaço entre notas seguidas
-    if (yC < -cabeca) break;
+    const yC = Y(n.t), yF = Y(n.t + n.dur) + 6;   // pequeno espaço entre notas seguidas
+    if (yC < -cab) break;
     if (yF > H) continue;
     const cx = x0 + faixa * (n.corda + 0.5);
-    const cor = n.estado === 'erro' ? '#5a5048' : CORES[n.corda];
-    const tocando = (n.estado === 'perfeito' || n.estado === 'bom') && g >= n.t && g <= n.t + n.dur;
-    // cauda (duração da nota)
-    const yBaseCauda = n.estado && n.estado !== 'erro' ? Math.min(yC, yToque) : yC;
-    if (yBaseCauda - yF > 4) {
-      ctx.globalAlpha = n.estado === 'erro' ? 0.35 : tocando ? 0.95 : 0.5;
+    const errada = n.estado === 'erro', certa = n.estado && !errada;
+    const cor = errada ? '#4a433b' : CORES[n.corda];
+    const tocando = certa && g >= n.t && g <= n.t + n.dur;
+    // haste: a duração da nota
+    const base = certa ? Math.min(yC, yToque) : yC;
+    if (base - yF > 4) {
+      ctx.globalAlpha = errada ? 0.5 : tocando ? 0.9 : 0.38;
       ctx.fillStyle = cor;
-      rRect(ctx, cx - faixa * 0.11, yF, faixa * 0.22, yBaseCauda - yF, 6); ctx.fill();
+      ctx.fillRect(cx - cab * 0.13, yF, cab * 0.26, base - yF);
       ctx.globalAlpha = 1;
     }
-    if (n.estado && n.estado !== 'erro') {
-      if (tocando) {   // brilho no ponto de toque enquanto a nota soa
-        ctx.fillStyle = cor; ctx.globalAlpha = 0.35;
-        ctx.beginPath(); ctx.arc(cx, yToque, faixa * 0.46, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
-      }
-      continue;
-    }
-    // cabeça: dedo e nome da nota
+    if (certa) continue;
+    // cabeça: dedo grande e nome da nota
     ctx.fillStyle = cor;
-    ctx.shadowColor = n.estado ? 'transparent' : cor; ctx.shadowBlur = 12;
-    rRect(ctx, cx - largN / 2, yC - cabeca / 2, largN, cabeca, 12); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = n.estado === 'erro' ? '#9c9086' : '#1b1209';
-    ctx.font = `800 ${Math.round(cabeca * 0.5)}px system-ui, sans-serif`;
-    ctx.fillText(n.alto ? '↑' : String(n.dedo), cx, yC - cabeca * 0.12);
-    ctx.font = `700 ${Math.max(10, Math.round(cabeca * 0.24))}px system-ui, sans-serif`;
-    ctx.fillText(n.nome, cx, yC + cabeca * 0.3);
+    rRect(ctx, cx - largN / 2, yC - cab / 2, largN, cab, 4); ctx.fill();
+    ctx.fillStyle = '#00000030'; ctx.fillRect(cx - largN / 2, yC + cab / 2 - 3, largN, 3);
+    ctx.fillStyle = errada ? '#8c8273' : '#17130f';
+    ctx.font = `700 ${Math.round(cab * 0.54)}px ${SERIF}`;
+    ctx.fillText(n.alto ? '↑' : String(n.dedo), cx, yC - cab * 0.1);
+    ctx.font = `600 ${Math.max(10, Math.round(cab * 0.21))}px ${SANS}`;
+    ctx.fillText(n.nome.toUpperCase(), cx, yC + cab * 0.31);
   }
 
-  // linha de toque e "botões" das cordas
-  ctx.strokeStyle = '#f3e9dc88'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x0, yToque); ctx.lineTo(x0 + larg, yToque); ctx.stroke();
+  // as notas surgem do escuro no alto da pista
+  const nevoa = ctx.createLinearGradient(0, 0, 0, H * 0.2);
+  nevoa.addColorStop(0, '#0d0b09'); nevoa.addColorStop(1, '#0d0b0900');
+  ctx.fillStyle = nevoa; ctx.fillRect(x0 - 2, 0, larg + 4, H * 0.2);
+
+  // cavalete: a linha de toque
+  ctx.fillStyle = '#e8dfcc'; ctx.fillRect(x0 - 8, yToque - 3, larg + 16, 6);
   for (let i = 0; i < 4; i++) {
-    const cx = x0 + faixa * (i + 0.5), aceso = agora - J.aceso[i] < 140;
-    ctx.lineWidth = 3; ctx.strokeStyle = CORES[i];
-    ctx.fillStyle = aceso ? CORES[i] : '#0c0a08cc';
-    ctx.beginPath(); ctx.arc(cx, yToque, Math.min(28, faixa * 0.34), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = aceso ? '#1b1209' : '#f3e9dc';
-    ctx.font = '700 13px system-ui, sans-serif';
-    ctx.fillText(NOMES[J.ins.cordas[i] % 12], cx, yToque);
+    const cx = x0 + faixa * (i + 0.5);
+    if (acesa(i)) { ctx.fillStyle = CORES[i]; ctx.fillRect(cx - faixa * 0.4, yToque - 3, faixa * 0.8, 6); }
+    ctx.fillStyle = acesa(i) ? CORES[i] : '#e8dfcc';
+    ctx.font = `600 ${Math.round(Math.min(22, 14 + faixa / 40))}px ${SERIF}`;
+    ctx.fillText(NOMES[J.ins.cordas[i] % 12], cx, yToque + 24);
     if (op.modo !== 'mic') {
-      ctx.fillStyle = '#b9a891'; ctx.font = '600 12px system-ui, sans-serif';
-      ctx.fillText(TECLAS[i].toUpperCase(), cx, yToque + Math.min(28, faixa * 0.34) + 14);
+      ctx.fillStyle = '#7d7365'; ctx.font = `600 11px ${SANS}`;
+      ctx.fillText('TECLA ' + TECLAS[i].toUpperCase(), cx, yToque + 46);
     }
   }
 
   // nota ouvida pelo microfone
   if (op.modo === 'mic') {
-    const d = J.det;
-    ctx.font = '600 14px system-ui, sans-serif'; ctx.fillStyle = '#b9a891';
-    const y = Math.min(H - 16, yToque + 52);
+    const d = J.det, y = Math.min(H - 14, yToque + 52);
+    ctx.font = `500 13px ${SANS}`;
     if (d) {
       const cts = Math.round((d.midi - Math.round(d.midi)) * 100);
-      ctx.fillStyle = Math.abs(cts) <= 12 ? '#6fd08c' : '#f3e9dc';
-      ctx.fillText(`ouvindo: ${nomeMidi(d.midi)} ${cts >= 0 ? '+' : ''}${cts}¢`, W / 2, y);
-    } else ctx.fillText('🎤 escutando…', W / 2, y);
+      ctx.fillStyle = Math.abs(cts) <= 12 ? '#93b98a' : '#e8dfcc';
+      ctx.fillText(`ouvindo ${nomeMidi(d.midi)}  ${cts >= 0 ? '+' : '−'}${Math.abs(cts)} cents`, W / 2, y);
+    } else { ctx.fillStyle = '#7d7365'; ctx.fillText('escutando…', W / 2, y); }
   }
 
-  // textos de acerto/erro
+  // acerto e erro
   J.efeitos = J.efeitos.filter(e => agora - e.t < 700);
   for (const e of J.efeitos) {
     const k = (agora - e.t) / 700;
     ctx.globalAlpha = 1 - k; ctx.fillStyle = e.cor;
-    ctx.font = '800 15px system-ui, sans-serif';
-    ctx.fillText(e.texto, x0 + faixa * (e.corda + 0.5), yToque - 44 - k * 30);
+    ctx.font = `italic 500 ${Math.round(Math.min(24, 15 + faixa / 30))}px ${SERIF}`;
+    ctx.fillText(e.texto, x0 + faixa * (e.corda + 0.5), yToque - cab * 0.9 - k * 34);
   }
   ctx.globalAlpha = 1;
 
   // estrofe atual
   if (g >= 0 && J.part.estrofes > 1) {
-    const s = { estrofe: [...J.pausas].reverse().find(p => g >= p.ini)?.estrofe ?? J.part.seq[0].estrofe };
-    ctx.textAlign = 'left'; ctx.fillStyle = '#b9a891'; ctx.font = '600 13px system-ui, sans-serif';
-    ctx.fillText(`${s.estrofe}ª estrofe`, x0 + 8, 76);
+    const est = [...J.pausas].reverse().find(p => g >= p.ini)?.estrofe ?? J.part.seq[0].estrofe;
+    ctx.textAlign = 'left'; ctx.fillStyle = '#8c8273'; ctx.font = `600 11px ${SANS}`;
+    ctx.fillText(`${est}ª ESTROFE`, x0 + 12, Math.max(84, H * 0.12));
   }
 }
 

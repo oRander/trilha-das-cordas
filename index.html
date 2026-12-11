@@ -5,81 +5,97 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha das Cordas · Hinário 5</title>
 <meta name="description" content="Jogo de ritmo para violino, viola, violoncelo e contrabaixo com os hinos do Hinário 5.">
-<meta name="theme-color" content="#120f0c">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎻</text></svg>">
+<meta name="theme-color" content="#f3ede1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23722434'/><g stroke='%23f3ede1' stroke-width='1.6'><path d='M10 5v22M14 5v22M18 5v22M22 5v22'/></g></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
 
 <!-- ===================== MENU ===================== -->
 <div id="menu" class="tela">
-  <header class="topo">
-    <h1><span class="logo">🎻</span> Trilha das Cordas</h1>
-    <p>As notas descem pelas cordas: toque cada uma na hora certa. São os hinos do Hinário 5, com o órgão fazendo a introdução e acompanhando você.</p>
+  <header class="cabecalho">
+    <p class="sobre">Hinário 5 · violino · viola · violoncelo · contrabaixo</p>
+    <h1>Trilha das Cordas</h1>
+    <p class="lide">As notas da sua voz descem pelas quatro cordas, com o dedo e o nome de cada uma. Toque na hora certa. O órgão faz a introdução e acompanha.</p>
   </header>
 
-  <main class="colunas">
-    <section class="painel">
-      <h2><b>1</b> Instrumento</h2>
-      <div id="instrumentos" class="grade-inst"></div>
-      <label class="campo">Voz que você toca
-        <select id="voz"></select>
-      </label>
-      <p class="dica" id="dicaCordas"></p>
+  <main class="folha">
+    <aside class="ajustes">
+      <section>
+        <h2>Instrumento</h2>
+        <div id="instrumentos" class="segmentos"></div>
+        <label class="campo"><span>Voz</span>
+          <select id="voz"></select>
+        </label>
+        <p class="nota" id="dicaCordas"></p>
+      </section>
 
-      <h2><b>2</b> Como jogar</h2>
-      <div class="modos">
-        <button class="modo" data-modo="mic">
-          <span class="ico">🎤</span><b>Com microfone</b>
-          <small>Toque no seu instrumento de verdade: o jogo escuta e confere a nota, o tempo e a afinação.</small>
-        </button>
-        <button class="modo" data-modo="teclado">
-          <span class="ico">⌨️</span><b>Sem microfone</b>
-          <small>Toque a corda certa no teclado (<kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd>) ou na tela. A melodia soa quando você acerta.</small>
-        </button>
-      </div>
-      <div id="testeMic" class="teste-mic">
-        <button id="bTesteMic" class="fantasma">🎤 Testar microfone</button>
-        <span id="micLeitura">Use fones de ouvido: assim o microfone escuta só você, e não o órgão.</span>
-      </div>
+      <section>
+        <h2>Modo de jogo</h2>
+        <div class="modos">
+          <button class="modo" data-modo="mic">
+            <b>Com microfone</b>
+            <span>Você toca o instrumento de verdade. O jogo confere a nota, o tempo e a afinação.</span>
+          </button>
+          <button class="modo" data-modo="teclado">
+            <b>Sem microfone</b>
+            <span>Teclas <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> ou toque na tela. A melodia soa quando você acerta.</span>
+          </button>
+        </div>
+        <div id="testeMic" class="teste-mic">
+          <button id="bTesteMic" class="link">Testar microfone</button>
+          <span id="micLeitura">Use fone de ouvido, para o microfone ouvir só você.</span>
+        </div>
+      </section>
 
-      <h2><b>3</b> Ajustes</h2>
-      <label class="campo">Velocidade: <output id="velTxt">100%</output> do andamento do hino
-        <input type="range" id="vel" min="50" max="100" step="5">
-      </label>
-      <label class="campo">Quanto do hino
-        <select id="estrofes">
-          <option value="1">Só a 1ª estrofe</option>
-          <option value="todas">Hino inteiro (todas as estrofes)</option>
-        </select>
-      </label>
-      <label class="campo">Pausa entre uma estrofe e outra
-        <select id="pausaEstrofe">
-          <option value="0">Sem pausa</option>
-          <option value="1">1 tempo</option>
-          <option value="2">2 tempos</option>
-          <option value="compasso">1 compasso</option>
-        </select>
-      </label>
-      <div class="caixas">
-        <label><input type="checkbox" id="optIntro"> Órgão faz a introdução</label>
-        <label><input type="checkbox" id="optAcomp"> Órgão acompanha (as outras vozes)</label>
-        <label><input type="checkbox" id="optMelodia"> Órgão toca a minha voz junto (para aprender)</label>
-      </div>
-      <label class="campo">Volume do órgão
-        <input type="range" id="volume" min="0" max="1.5" step="0.05">
-      </label>
-    </section>
+      <section>
+        <h2>Execução</h2>
+        <label class="campo"><span>Velocidade <output id="velTxt">100%</output></span>
+          <input type="range" id="vel" min="50" max="100" step="5">
+        </label>
+        <label class="campo"><span>Estrofes</span>
+          <select id="estrofes">
+            <option value="1">Só a 1ª estrofe</option>
+            <option value="todas">Hino inteiro</option>
+          </select>
+        </label>
+        <label class="campo"><span>Pausa entre estrofes</span>
+          <select id="pausaEstrofe">
+            <option value="0">Sem pausa</option>
+            <option value="1">1 tempo</option>
+            <option value="2">2 tempos</option>
+            <option value="compasso">1 compasso</option>
+          </select>
+        </label>
+      </section>
 
-    <section class="painel painel-lista">
-      <h2><b>4</b> Escolha o hino</h2>
-      <input id="busca" type="search" placeholder="Número ou nome do hino (ex.: 5, C2, Cristo)" autocomplete="off">
-      <ul id="lista" class="lista"></ul>
+      <section>
+        <h2>Órgão</h2>
+        <div class="caixas">
+          <label><input type="checkbox" id="optIntro"> Faz a introdução</label>
+          <label><input type="checkbox" id="optAcomp"> Acompanha com as outras vozes</label>
+          <label><input type="checkbox" id="optMelodia"> Toca a minha voz junto</label>
+        </div>
+        <label class="campo"><span>Volume</span>
+          <input type="range" id="volume" min="0" max="1.5" step="0.05">
+        </label>
+      </section>
+    </aside>
+
+    <section class="indice">
+      <div class="indice-topo">
+        <h2>Índice</h2>
+        <input id="busca" type="search" placeholder="Número ou título" autocomplete="off" aria-label="Procurar hino">
+      </div>
+      <ol id="lista" class="lista"></ol>
     </section>
   </main>
 
   <footer class="rodape">
-    Partituras do Hinário 5 em MuseScore por Enéias Ramos de Melo (<a href="https://github.com/eneiasramos/ccb-hinario-5-do" target="_blank" rel="noopener">ccb-hinario-5-do</a>), buscadas na hora em que você joga.
+    Partituras do Hinário 5 em MuseScore por Enéias Ramos de Melo (<a href="https://github.com/eneiasramos/ccb-hinario-5-do" target="_blank" rel="noopener">ccb-hinario-5-do</a>), carregadas na hora em que você joga.
   </footer>
 </div>
 
@@ -95,17 +111,18 @@
       <div class="h-pontos" id="hPontos">0</div>
       <div class="h-combo" id="hCombo"></div>
     </div>
-    <button id="bPausa" class="b-pausa" title="Pausar (Esc)">❚❚</button>
+    <button id="bPausa" class="b-pausa" title="Pausar (Esc)">Pausa</button>
   </div>
   <div class="progresso"><i id="barra"></i></div>
   <div id="aviso" class="aviso"></div>
 
   <div id="pausa" class="cobertura" hidden>
     <div class="cartao">
-      <h2>Pausado</h2>
-      <button id="bContinuar" class="principal">▶ Continuar</button>
-      <button id="bRecomecar" class="fantasma">↺ Recomeçar</button>
-      <button id="bSair" class="fantasma">✕ Escolher outro hino</button>
+      <p class="sobre">Pausado</p>
+      <h2 id="pTitulo">Continue quando quiser</h2>
+      <button id="bContinuar" class="principal">Continuar</button>
+      <button id="bRecomecar" class="secundario">Recomeçar</button>
+      <button id="bSair" class="link">Escolher outro hino</button>
     </div>
   </div>
 
@@ -120,8 +137,8 @@
         <div><b id="rCombo"></b><small>maior combo</small></div>
       </div>
       <div id="rDetalhe" class="detalhe"></div>
-      <button id="bDeNovo" class="principal">↺ Jogar de novo</button>
-      <button id="bVoltar" class="fantasma">Escolher outro hino</button>
+      <button id="bDeNovo" class="principal">Jogar de novo</button>
+      <button id="bVoltar" class="link">Escolher outro hino</button>
     </div>
   </div>
 </div>
