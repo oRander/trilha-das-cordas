@@ -120,14 +120,18 @@ function faixaMicrofone(cordas) {
 function lerMicrofone() {
   if (!mic.ligado) return null;
   mic.analisador.getFloatTimeDomainData(mic.buf);
-  // volume e limiar automático: o ruído cai rápido para o mínimo e sobe devagar, então segue o silêncio entre as notas
+  // volume e limiar automático: o ruído cai rápido para o mínimo e só sobe (devagar) quando não há nota
+  // soando. Assim uma nota segurada por muito tempo não vira "ruído" e o microfone não fica surdo.
   let s = 0;
   for (let i = 0; i < mic.buf.length; i++) s += mic.buf[i] * mic.buf[i];
   mic.nivel = Math.sqrt(s / mic.buf.length);
-  mic.ruido = mic.nivel < mic.ruido ? mic.nivel : mic.ruido + (mic.nivel - mic.ruido) * 0.0015;
+  if (mic.nivel < mic.ruido) mic.ruido = mic.nivel;
   mic.limiar = Math.max(0.0004, mic.ruido * 3);
   const f = detectarFrequencia(mic.buf, audio.sampleRate, mic.fMin, mic.fMax, mic.limiar);
-  if (!f) { mic.ultimos = []; return null; }
+  if (!f) {
+    mic.ruido += (mic.nivel - mic.ruido) * 0.0015;
+    mic.ultimos = []; return null;
+  }
   const m = 69 + 12 * Math.log2(f.freq / 440);
   mic.ultimos.push(m); if (mic.ultimos.length > 3) mic.ultimos.shift();
   const med = [...mic.ultimos].sort((a, b) => a - b)[Math.floor(mic.ultimos.length / 2)];
