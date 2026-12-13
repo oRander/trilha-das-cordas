@@ -43,10 +43,11 @@ function lerPartitura(texto) {
     const tuplets = {};
     [...st.children].filter(e => e.tagName === 'Measure').forEach((m, mi) => {
       const md = brutas[mi] || (brutas[mi] = { eventos: [[], []], claves: [null, null], fim: [] });
-      let cursor = inicio;
+      let cursor = inicio, proxTs = null;
       for (const el of m.children) {
         switch (el.tagName) {
-          case 'TimeSig': ts = [Number(txtFilho(el, 'sigN')), Number(txtFilho(el, 'sigD'))]; if (si === 0) md.mudaCompasso = true; break;
+          // uma fórmula depois das notas (aviso no fim do compasso) só vale a partir do próximo compasso
+          case 'TimeSig': if (cursor > inicio) { proxTs = [Number(txtFilho(el, 'sigN')), Number(txtFilho(el, 'sigD'))]; break; } ts = [Number(txtFilho(el, 'sigN')), Number(txtFilho(el, 'sigD'))]; if (si === 0) md.mudaCompasso = true; break;
           case 'KeySig': tom = Number(txtFilho(el, 'accidental') || 0); if (si === 0) md.mudaTom = true; break;
           case 'Clef': clave = CLAVES[txtFilho(el, 'transposingClefType') || txtFilho(el, 'concertClefType')] || clave; md.claves[si] = clave; break;
           case 'startRepeat': if (si === 0) md.inicioRepeticao = true; break;
@@ -71,8 +72,14 @@ function lerPartitura(texto) {
             const pontos = Number(txtFilho(el, 'dots') || 0);
             const tupId = txtFilho(el, 'Tuplet');
             const tup = tupId ? tuplets[tupId] : null;
+            // <duration> diz a duração real quando ela não é a da figura (pausas que completam o compasso).
+            // O MuseScore 2 grava como atributos (<duration z="5" n="8"/>) ou como texto ("5/8").
+            const durEl = filho(el, 'duration');
+            const durReal = !durEl ? null : durEl.getAttribute('z') ? Number(durEl.getAttribute('z')) * 1920 / Number(durEl.getAttribute('n'))
+              : durEl.textContent.trim() ? fracao(durEl.textContent.trim()) : null;
             let dur;
-            if (tipo === 'measure') dur = txtFilho(el, 'duration') ? fracao(txtFilho(el, 'duration')) : (m.getAttribute('len') ? fracao(m.getAttribute('len')) : nominal(ts));
+            if (durReal) dur = durReal;
+            else if (tipo === 'measure') dur = m.getAttribute('len') ? fracao(m.getAttribute('len')) : nominal(ts);
             else dur = DUR[tipo] * (2 - 1 / 2 ** pontos);
             if (tup) dur = dur * tup.normal / tup.real;
             const ev = {
@@ -99,6 +106,7 @@ function lerPartitura(texto) {
       }
       if (si === 0) Object.assign(md, { ts: [...ts], tom, inicio, len: m.getAttribute('len') ? fracao(m.getAttribute('len')) : nominal(ts) });
       inicio += md.len ?? nominal(ts);
+      if (proxTs) ts = proxTs;
     });
   });
 
@@ -119,18 +127,24 @@ function lerPartitura(texto) {
   }
 
   // vozes do coral em cada nota: 0 soprano e 1 contralto (pauta de cima), 2 tenor e 3 baixo (pauta de baixo).
-  // Com duas vozes escritas na pauta, a de cima é a voz 1ª da pauta; num acorde, a nota de cima é a voz mais aguda.
-  // Uma nota sozinha (uníssono) vale para as duas vozes da pauta.
+  // Decidido nota a nota, pelo que a outra voz escrita da pauta faz no mesmo instante (muitos compassos têm
+  // duas vozes só num trecho, e acordes no resto):
+  // - se a outra voz tem nota soando, cada voz é uma parte (a de número menor é a de cima);
+  // - se a outra voz tem pausa visível, a nota é só desta voz;
+  // - senão, num acorde a nota de cima é a parte de cima e a de baixo a parte de baixo, e uma nota sozinha
+  //   (uníssono) vale para as duas partes.
   for (const M of medidas) for (let si = 0; si < 2; si++) {
     const evs = M.eventos[si];
-    const vozes = [...new Set(evs.filter(e => !e.pausa).map(e => e.voz))].sort();
+    const cima = si * 2, baixo = si * 2 + 1;
     for (const ev of evs) {
       if (ev.pausa) continue;
+      const naHora = evs.filter(o => o !== ev && o.voz !== ev.voz && o.tick <= ev.tick + 1 && ev.tick < o.tick + o.dur - 1);
+      const outra = naHora.find(o => !o.pausa) || naHora.find(o => o.pausa && o.visivel);
       const k = ev.notas.length;
       ev.notas.forEach((n, i) => {
-        if (vozes.length > 1) n.partes = [si * 2 + (ev.voz === vozes[0] ? 0 : 1)];
-        else if (k > 1) n.partes = [i === 0 ? si * 2 + 1 : si * 2];
-        else n.partes = [si * 2, si * 2 + 1];
+        if (outra && (!outra.pausa || k === 1)) n.partes = [ev.voz < outra.voz ? cima : baixo];
+        else if (k > 1) n.partes = [i === 0 ? baixo : cima];
+        else n.partes = [cima, baixo];
       });
     }
   }
