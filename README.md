@@ -38,6 +38,20 @@ Uma aba para treinar o lugar de cada dedo, com o microfone:
 
 Funciona direto no navegador, sem instalar nada. Os recordes ficam salvos no próprio aparelho.
 
+## Vídeos dos hinos
+
+O jogo tem um modo vídeo, em que o hino toca sozinho em 1920×1080: as notas descem e acendem a corda na hora certa, o órgão acompanha e a melodia soa num timbre de corda. Há uma abertura com o título e um fecho com o link do jogo.
+
+- **Prévia:** abra `index.html?video=h12&inst=violino` e clique na tela. Também aceita `voz` (0 a 3), `vel`, `estrofes` (`1` ou `todas`), `pausa` e `melodia` (`corda`, `orgao` ou `nenhuma`). Coros são `c1` a `c6`.
+- **Gravar em MP4:** na pasta `video/`, rode `npm install` uma vez e depois, por exemplo:
+
+```
+node gravar.mjs 1-10 --inst violino
+node gravar.mjs todos --inst violoncelo --paralelo 3
+```
+
+Os vídeos saem em `video/saida/<instrumento>/`, cada um com um `.txt` de título e descrição para o YouTube. Um vídeo que já existe é pulado (use `--refazer` para gravar de novo). Precisa do Google Chrome instalado. O ffmpeg vem junto pelo npm.
+
 ## Créditos
 
 As partituras do Hinário 5 em MuseScore são do projeto [ccb-hinario-5-do](https://github.com/eneiasramos/ccb-hinario-5-do), de Enéias Ramos de Melo. Elas são buscadas na hora em que você joga e não ficam guardadas neste repositório.

@@ -33,6 +33,9 @@ const INSTRUMENTOS = {
 const CORES = ['#d9a441', '#93b98a', '#86a8cf', '#d17c86'];   // ocre, sálvia, azul-ardósia, rosa-vinho
 const SERIF = '"Fraunces", Georgia, serif', SANS = '"Public Sans", system-ui, sans-serif';
 const TECLAS = ['d', 'f', 'j', 'k'];
+// modo vídeo (index.html?video=h12): o hino toca sozinho para gravar, ver video.js
+const MODO_VIDEO = new URLSearchParams(location.search).has('video');
+let relogio = () => performance.now();   // o vídeo troca por um relógio próprio
 
 function dedilhar(m, inst) {
   const c = inst.cordas, max = inst.dedos.length - 1;
@@ -383,7 +386,7 @@ function efeito(corda, texto, cor) { J.efeitos.push({ corda, texto, cor, t: perf
 
 // ---------- Entrada ----------
 addEventListener('keydown', e => {
-  if ($('jogo').hidden || e.repeat) return;
+  if ($('jogo').hidden || e.repeat || MODO_VIDEO) return;
   const i = TECLAS.indexOf(e.key.toLowerCase());
   if (i >= 0) { e.preventDefault(); apertar(i); }
   else if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); if ($('resultado').hidden) alternarPausa(); }
@@ -423,7 +426,7 @@ function sair() {
 }
 $('bSair').addEventListener('click', sair);
 $('bVoltar').addEventListener('click', sair);
-document.addEventListener('visibilitychange', () => { if (document.hidden && J && !J.pausado && !J.fim) alternarPausa(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !MODO_VIDEO && J && !J.pausado && !J.fim) alternarPausa(); });
 
 // ---------- Fim ----------
 function terminar() {
@@ -515,7 +518,7 @@ function desenhar(g) {
   const { larg, x0, faixa, yToque, pxSeg } = geometria(W, H);
   const pxTick = pxSeg * 60 / J.tpm;
   const Y = t => yToque - (t - g) * pxTick;
-  const agora = performance.now();
+  const agora = relogio();
   const cab = Math.max(54, Math.min(116, faixa * 0.46)), largN = Math.min(faixa * 0.84, cab * 2.1);
   const acesa = i => agora - J.aceso[i] < 150;
 
@@ -610,7 +613,7 @@ function desenhar(g) {
     ctx.fillStyle = acesa(i) ? CORES[i] : '#e8dfcc';
     ctx.font = `800 ${Math.round(Math.min(30, 16 + faixa / 25))}px ${SERIF}`;
     ctx.fillText(NOMES[J.ins.cordas[i] % 12], cx, yToque + 24);
-    if (op.modo !== 'mic') {
+    if (op.modo === 'teclado') {
       ctx.fillStyle = '#7d7365'; ctx.font = `600 11px ${SANS}`;
       ctx.fillText('TECLA ' + TECLAS[i].toUpperCase(), cx, yToque + 46);
     }
@@ -662,4 +665,4 @@ function segmentoDoTick(part, tick) {
 }
 
 addEventListener('resize', () => { if (J && J.pausado) desenhar(J.gPausa); });
-renderMenu();
+if (!MODO_VIDEO) renderMenu();

@@ -6,7 +6,7 @@ const nosAtivos = new Set();
 
 function obterAudio() {
   audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-  if (audio.state === 'suspended') audio.resume();
+  if (audio.state === 'suspended' && !(audio instanceof OfflineAudioContext)) audio.resume();
   if (!saidaOrgao) {
     // um pouco de "sala": eco curto e suave
     const atraso = audio.createDelay(), volta = audio.createGain(), filtro = audio.createBiquadFilter();
@@ -78,6 +78,21 @@ function somClique(forte, quando) {
   o.connect(g).connect(audio.destination);
   o.start(quando); o.stop(quando + 0.08);
   guardar(o);
+}
+
+// grava o som sem tocar (para o vídeo): agendar(0) agenda tudo a partir do instante 0 de um contexto offline
+async function renderizarSom(duracao, agendar, taxa = 48000) {
+  const salvo = [audio, saidaOrgao, saidaCorda];
+  audio = new OfflineAudioContext(1, Math.ceil(duracao * taxa), taxa);
+  saidaOrgao = saidaCorda = null;
+  try {
+    obterAudio();
+    agendar(0);
+    return await audio.startRendering();
+  } finally {
+    [audio, saidaOrgao, saidaCorda] = salvo;
+    nosAtivos.clear();
+  }
 }
 
 // atraso entre agendar um som e ele sair na caixa de som
