@@ -85,7 +85,9 @@ async function gravar(browser, h) {
     const info = await page.evaluate(() => window.video.info);
 
     // som
+    let t = Date.now();
     const tam = await page.evaluate(() => window.video.gerarSom());
+    const tSom = Math.round((Date.now() - t) / 1000);
     const wav = base + '.wav', partes = [];
     for (let i = 0; i < tam; i += 4 << 20) partes.push(Buffer.from(await page.evaluate((a, b) => window.video.pedacoSom(a, b), i, 4 << 20), 'base64'));
     fs.writeFileSync(wav, Buffer.concat(partes));
@@ -106,7 +108,7 @@ async function gravar(browser, h) {
     fs.renameSync(temp, base + '.mp4');
     fs.unlinkSync(wav);
     fs.writeFileSync(base + '.txt', descricao(info));
-    return `${Math.round(info.duracao)}s`;
+    return `${Math.round(info.duracao)}s de vídeo, ${info.estrofes} estrofe(s), som em ${tSom}s`;
   } finally {
     await page.close();
   }
@@ -133,7 +135,7 @@ Partituras do Hinário 5 em MuseScore por Enéias Ramos de Melo (github.com/enei
 // ---------- Fila ----------
 const exe = CHROMES.find(c => fs.existsSync(c));
 if (!exe) { console.error('Não achei o Chrome instalado.'); process.exit(1); }
-const browser = await puppeteer.launch({ executablePath: exe, headless: true, args: ['--allow-file-access-from-files', '--mute-audio'] });
+const browser = await puppeteer.launch({ executablePath: exe, headless: true, protocolTimeout: 0, args: ['--allow-file-access-from-files', '--mute-audio'] });
 const inicio = Date.now();
 let feitos = 0, falhas = 0, prox = 0;
 console.log(`${fila.length} hino(s) · ${opc.inst} · saída em ${pasta}`);

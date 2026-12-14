@@ -30,6 +30,8 @@ function silenciar() {
 const freqMidi = midi => 440 * 2 ** ((midi - 69) / 12);
 function guardar(o) { nosAtivos.add(o); o.onended = () => nosAtivos.delete(o); }
 
+const HARM_ORGAO = [[1, 1, 0], [2, 0.45, 1.5], [3, 0.18, 0], [4, 0.12, -1], [6, 0.05, 0]];   // harmônico, volume, desafinação
+const ondaOrgao = new WeakMap();
 // órgão: registros de 8' e 4' (fundamental, oitava e alguns harmônicos), ataque e saída suaves
 function tocarOrgao(midi, quando, dur, vol = 0.05) {
   obterAudio();
@@ -40,7 +42,19 @@ function tocarOrgao(midi, quando, dur, vol = 0.05) {
   g.gain.linearRampToValueAtTime(vol, quando + 0.03);
   g.gain.setValueAtTime(vol, quando + Math.max(0.04, dur - 0.05));
   g.gain.linearRampToValueAtTime(0, quando + dur + 0.12);
-  for (const [h, a, dt] of [[1, 1, 0], [2, 0.45, 1.5], [3, 0.18, 0], [4, 0.12, -1], [6, 0.05, 0]]) {
+  if (audio instanceof OfflineAudioContext) {
+    // gravando (vídeo): os mesmos harmônicos num oscilador só, para o som de um hino inteiro sair rápido
+    if (!ondaOrgao.has(audio)) {
+      const re = new Float32Array(7), im = new Float32Array(7);
+      for (const [h, a] of HARM_ORGAO) im[h] = a;
+      ondaOrgao.set(audio, audio.createPeriodicWave(re, im, { disableNormalization: true }));
+    }
+    const o = audio.createOscillator();
+    o.setPeriodicWave(ondaOrgao.get(audio)); o.frequency.value = f;
+    o.connect(g); o.start(quando); o.stop(quando + dur + 0.2);
+    return;
+  }
+  for (const [h, a, dt] of HARM_ORGAO) {
     const o = audio.createOscillator(), ga = audio.createGain();
     o.frequency.value = f * h; o.detune.value = dt; ga.gain.value = a;
     o.connect(ga).connect(g);
