@@ -62,7 +62,7 @@ function urlPartitura(h) {
 
 // ---------- Opções ----------
 const op = Object.assign({
-  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, estrofes: '1', pausaEstrofe: '2',
+  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, estrofes: '1', pausaEstrofe: '2', mostrar: 'ambos',
   intro: true, acomp: true, melodia: false, volume: 0.8,
 }, loja.ler('opcoes', {}));
 const salvarOpcoes = () => loja.gravar('opcoes', op);
@@ -82,7 +82,7 @@ function renderMenu() {
   $('testeMic').hidden = op.modo !== 'mic';
   $('optMelodia').closest('label').style.opacity = op.modo === 'mic' ? .5 : 1;
   $('vel').value = op.vel; $('velTxt').textContent = op.vel + '%';
-  $('estrofes').value = op.estrofes; $('pausaEstrofe').value = op.pausaEstrofe;
+  $('estrofes').value = op.estrofes; $('pausaEstrofe').value = op.pausaEstrofe; $('mostrar').value = op.mostrar;
   $('optIntro').checked = op.intro; $('optAcomp').checked = op.acomp; $('optMelodia').checked = op.melodia;
   $('volume').value = op.volume;
   renderLista();
@@ -99,6 +99,7 @@ document.querySelectorAll('.modo').forEach(b => b.addEventListener('click', () =
 $('vel').addEventListener('input', () => { op.vel = Number($('vel').value); $('velTxt').textContent = op.vel + '%'; salvarOpcoes(); });
 $('estrofes').addEventListener('change', () => { op.estrofes = $('estrofes').value; salvarOpcoes(); });
 $('pausaEstrofe').addEventListener('change', () => { op.pausaEstrofe = $('pausaEstrofe').value; salvarOpcoes(); });
+$('mostrar').addEventListener('change', () => { op.mostrar = $('mostrar').value; salvarOpcoes(); });
 for (const [id, k] of [['optIntro', 'intro'], ['optAcomp', 'acomp'], ['optMelodia', 'melodia']])
   $(id).addEventListener('change', () => { op[k] = $(id).checked; salvarOpcoes(); });
 $('volume').addEventListener('input', () => { op.volume = Number($('volume').value); mudarVolumeOrgao(op.volume); salvarOpcoes(); });
@@ -581,23 +582,38 @@ function desenhar(g) {
     ctx.fillStyle = '#00000030'; ctx.fillRect(cx - largN / 2, yC + cab / 2 - 3, largN, 3);
     const tinta = errada ? '#8c8273' : '#17130f';
     ctx.fillStyle = tinta;
-    // sustenido / bemol grosso na frente do número do dedo
+    // o que mostrar na nota: dedo e nome, só o nome ou só o dedo (sustenido/bemol grosso sempre)
     const acid = n.nome.includes('♯') ? 1 : n.nome.includes('♭') ? -1 : 0;
-    ctx.font = `900 ${Math.round(cab * 0.66)}px ${SERIF}`;
-    const txt = n.alto ? '↑' : String(n.dedo), yD = yC - cab * 0.12;
-    if (acid) {
-      const s = cab * 0.56, wA = s * 0.62, wD = ctx.measureText(txt).width, gap = cab * 0.06;
-      const ini = cx - (wA + gap + wD) / 2;
-      desenharAcidente(ctx, acid > 0, ini + wA / 2, yD + (acid > 0 ? 0 : -s * 0.05), s, tinta);
-      ctx.textAlign = 'left'; ctx.fillText(txt, ini + wA + gap, yD); ctx.textAlign = 'center';
-    } else ctx.fillText(txt, cx, yD);
-    ctx.font = `800 ${Math.max(13, Math.round(cab * 0.25))}px ${SANS}`;
-    const nm = n.nome.replace(/[♯♭]+/, '').toUpperCase(), yN = yC + cab * 0.33;
-    if (acid) {
-      const s2 = cab * 0.24, w = ctx.measureText(nm).width, x1 = cx - (w + s2 * 0.75) / 2;
-      ctx.textAlign = 'left'; ctx.fillText(nm, x1, yN); ctx.textAlign = 'center';
-      desenharAcidente(ctx, acid > 0, x1 + w + s2 * 0.45, yN - s2 * 0.05, s2, tinta);
-    } else ctx.fillText(nm, cx, yN);
+    const ver = op.mostrar || 'ambos';
+    // escreve um texto centrado em (x, y) com o ♯/♭ desenhado grosso antes ou depois dele
+    const comAcidente = (txt, x, y, px, s, depois) => {
+      if (!acid) { ctx.fillText(txt, x, y); return; }
+      const wA = s * 0.62, wT = ctx.measureText(txt).width, gap = px * 0.08;
+      const x1 = x - (wA + gap + wT) / 2;
+      const xA = depois ? x1 + wT + gap + wA / 2 : x1 + wA / 2;
+      desenharAcidente(ctx, acid > 0, xA, y + (acid > 0 ? 0 : -s * 0.05), s, tinta);
+      ctx.textAlign = 'left'; ctx.fillText(txt, depois ? x1 : x1 + wA + gap, y); ctx.textAlign = 'center';
+    };
+    const dedo = n.alto ? '↑' : String(n.dedo), nm = n.nome.replace(/[♯♭]+/, '').toUpperCase();
+    if (ver === 'nota') {
+      // só o nome, grande, ocupando a cabeça toda
+      let px = Math.round(cab * 0.5);
+      ctx.font = `900 ${px}px ${SANS}`;
+      const caber = largN * 0.88 - (acid ? px * 0.7 : 0), w = ctx.measureText(nm).width;
+      if (w > caber) { px = Math.floor(px * caber / w); ctx.font = `900 ${px}px ${SANS}`; }
+      comAcidente(nm, cx, yC + px * 0.04, px, px * 1.05, true);
+    } else if (ver === 'dedo') {
+      const px = Math.round(cab * 0.8);
+      ctx.font = `900 ${px}px ${SERIF}`;
+      comAcidente(dedo, cx, yC + cab * 0.02, px, cab * 0.66, false);
+    } else {
+      const px = Math.round(cab * 0.66);
+      ctx.font = `900 ${px}px ${SERIF}`;
+      comAcidente(dedo, cx, yC - cab * 0.12, px, cab * 0.56, false);
+      const px2 = Math.max(13, Math.round(cab * 0.25));
+      ctx.font = `800 ${px2}px ${SANS}`;
+      comAcidente(nm, cx, yC + cab * 0.33, px2, cab * 0.24, true);
+    }
   }
 
   // as notas surgem do escuro no alto da pista
