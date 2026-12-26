@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=2026-12-25">
 </head>
 <body>
 
@@ -55,9 +55,24 @@
 
       <section>
         <h2>Execução</h2>
-        <label class="campo"><span>Velocidade <output id="velTxt">100%</output></span>
+        <div class="campo"><span>Andamento</span>
+          <div class="segmentos dois">
+            <button class="inst" data-and="hinario"><b>Do hinário</b><small>em %</small></button>
+            <button class="inst" data-and="bpm"><b>BPM fixo</b><small>você escolhe</small></button>
+          </div>
+        </div>
+        <label class="campo" id="campoVel"><span>Velocidade <output id="velTxt">100%</output></span>
           <input type="range" id="vel" min="50" max="100" step="5">
         </label>
+        <div class="campo" id="campoBpm" hidden><span>Batidas por minuto</span>
+          <div class="bpm-linha">
+            <button type="button" id="bpmMenos" aria-label="Menos 1 bpm">−</button>
+            <input type="number" id="bpmNum" min="30" max="180" step="1" inputmode="numeric">
+            <button type="button" id="bpmMais" aria-label="Mais 1 bpm">+</button>
+          </div>
+          <input type="range" id="bpm" min="30" max="180" step="1">
+          <small class="nota">Na figura de tempo de cada hino (semínima, mínima…), como no hinário.</small>
+        </div>
         <label class="campo"><span>Estrofes</span>
           <select id="estrofes">
             <option value="1">Só a 1ª estrofe</option>
@@ -221,11 +236,11 @@
   </div>
 </div>
 
-<script src="hinario5.js"></script>
-<script src="leitor.js"></script>
-<script src="som.js"></script>
-<script src="jogo.js"></script>
-<script src="treino.js"></script>
-<script src="video.js"></script>
+<script src="hinario5.js?v=2026-12-25"></script>
+<script src="leitor.js?v=2026-12-25"></script>
+<script src="som.js?v=2026-12-25"></script>
+<script src="jogo.js?v=2026-12-25"></script>
+<script src="treino.js?v=2026-12-25"></script>
+<script src="video.js?v=2026-12-25"></script>
 </body>
 </html>

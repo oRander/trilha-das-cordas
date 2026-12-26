@@ -65,7 +65,7 @@ function urlPartitura(h) {
 
 // ---------- Opções ----------
 const op = Object.assign({
-  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, estrofes: '1', pausaEstrofe: '2', mostrar: 'ambos',
+  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, andamento: 'hinario', bpm: 72, estrofes: '1', pausaEstrofe: '2', mostrar: 'ambos',
   intro: true, acomp: true, melodia: false, volume: 0.8,
 }, loja.ler('opcoes', {}));
 const salvarOpcoes = () => loja.gravar('opcoes', op);
@@ -86,6 +86,7 @@ function renderMenu() {
   $('testeMic').hidden = op.modo !== 'mic';
   $('optMelodia').closest('label').style.opacity = op.modo === 'mic' ? .5 : 1;
   $('vel').value = op.vel; $('velTxt').textContent = op.vel + '%';
+  mostrarAndamento();
   $('estrofes').value = op.estrofes; $('pausaEstrofe').value = op.pausaEstrofe; $('mostrar').value = op.mostrar;
   $('optIntro').checked = op.intro; $('optAcomp').checked = op.acomp; $('optMelodia').checked = op.melodia;
   $('volume').value = op.volume;
@@ -100,7 +101,32 @@ $('voz').addEventListener('change', () => { op.vozes[op.inst] = Number($('voz').
 document.querySelectorAll('.modo').forEach(b => b.addEventListener('click', () => {
   op.modo = b.dataset.modo; salvarOpcoes(); if (op.modo !== 'mic') pararTesteMic(); renderMenu();
 }));
-$('vel').addEventListener('input', () => { op.vel = Number($('vel').value); $('velTxt').textContent = op.vel + '%'; salvarOpcoes(); });
+$('vel').addEventListener('input', () => { op.vel = Number($('vel').value); $('velTxt').textContent = op.vel + '%'; salvarOpcoes(); renderLista(); });
+
+// ---------- Andamento: pelo hinário (em %) ou BPM fixo ----------
+const BPM_MIN = 30, BPM_MAX = 180;
+// batidas por minuto que o hino vai ter, na figura de tempo dele (semínima, mínima, semínima pontuada…)
+function bpmDe(h) {
+  return op.andamento === 'bpm' ? op.bpm : Math.round((h.min + h.max) / 2 * op.vel / 100);
+}
+function mostrarAndamento() {
+  document.querySelectorAll('[data-and]').forEach(b => b.classList.toggle('ativo', b.dataset.and === op.andamento));
+  $('campoVel').hidden = op.andamento === 'bpm';
+  $('campoBpm').hidden = op.andamento !== 'bpm';
+  $('bpm').value = op.bpm; $('bpmNum').value = op.bpm;
+}
+function mudarBpm(v) {
+  if (!Number.isFinite(v)) return;
+  op.bpm = Math.max(BPM_MIN, Math.min(BPM_MAX, Math.round(v)));
+  salvarOpcoes(); mostrarAndamento(); renderLista();
+}
+document.querySelectorAll('[data-and]').forEach(b => b.addEventListener('click', () => {
+  op.andamento = b.dataset.and; salvarOpcoes(); mostrarAndamento(); renderLista();
+}));
+$('bpm').addEventListener('input', () => mudarBpm(Number($('bpm').value)));
+$('bpmNum').addEventListener('change', () => mudarBpm(Number($('bpmNum').value)));
+$('bpmMenos').addEventListener('click', () => mudarBpm(op.bpm - 1));
+$('bpmMais').addEventListener('click', () => mudarBpm(op.bpm + 1));
 $('estrofes').addEventListener('change', () => { op.estrofes = $('estrofes').value; salvarOpcoes(); });
 $('pausaEstrofe').addEventListener('change', () => { op.pausaEstrofe = $('pausaEstrofe').value; salvarOpcoes(); });
 $('mostrar').addEventListener('change', () => { op.mostrar = $('mostrar').value; salvarOpcoes(); });
@@ -121,7 +147,7 @@ function renderLista() {
     const r = recordes[chaveRecorde(h)];
     return `<li tabindex="0" data-key="${h.key}"><span class="num">${h.num}</span>
       <span class="tit">${h.titulo}</span><span class="pontilhado"></span>
-      <span class="meta">${h.compassos.join(' · ')}${r ? `<span class="est">${estrelasTxt(r.estrelas)}</span>` : ''}</span></li>`;
+      <span class="meta">${h.compassos.join(' · ')} · ${bpmDe(h)} bpm${r ? `<span class="est">${estrelasTxt(r.estrelas)}</span>` : ''}</span></li>`;
   }).join('') : '<li class="vazio">Nenhum hino encontrado.</li>';
 }
 $('busca').addEventListener('input', renderLista);
@@ -208,7 +234,7 @@ async function jogar(h) {
 function preparar(h, part) {
   const ins = inst(), voz = vozAtual();
   const fig = figuraReal(h), tempo = VALOR[fig] * 240;
-  const tpm = (h.min + h.max) / 2 * tempo * op.vel / 100;     // ticks por minuto
+  const tpm = bpmDe(h) * tempo;     // ticks por minuto
   const estrofe2 = part.seq.find(s => s.estrofe > 1);
   const tFim = op.estrofes === '1' && estrofe2 ? estrofe2.inicio : part.total;
 
@@ -273,7 +299,7 @@ function comecar() {
   silenciar();
   $('pausa').hidden = true; $('resultado').hidden = true;
   const nEst = J.part.seq.filter(s => s.inicio < J.tFimPart).reduce((a, s) => Math.max(a, s.estrofe), 1);
-  $('hSub').textContent = `${J.ins.nome} · ${VOZES[J.voz]} · ${op.modo === 'mic' ? 'microfone' : 'teclado'} · ${op.vel}%` + (nEst > 1 ? ` · ${nEst} estrofes` : '');
+  $('hSub').textContent = `${J.ins.nome} · ${VOZES[J.voz]} · ${op.modo === 'mic' ? 'microfone' : 'teclado'} · ${bpmDe(J.h)} bpm` + (nEst > 1 ? ` · ${nEst} estrofes` : '');
   const id = ++J.quadroId;
   requestAnimationFrame(t => quadro(J, id));
 }
