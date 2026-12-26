@@ -3,7 +3,7 @@
 // título e descrição prontos para o YouTube.
 //
 // Uso:  node gravar.mjs <hinos> [opções]
-//   hinos:  12 | 1-10 | c1-c6 (coros) | 1,5,12 | todos
+//   hinos:  12 | 1-10 | c1-c6 (coros) | 1,5,12 | todos | k1-k8 (clássicas) | classicas
 //   --inst violino|viola|violoncelo|contrabaixo   (padrão: violino)
 //   --voz 0..3        soprano, contralto, tenor, baixo (padrão: a comum do instrumento)
 //   --vel 50..100     velocidade em % (padrão: 100)
@@ -47,11 +47,15 @@ if (!alvos.length) {
 // lista de hinos do próprio jogo (hinario5.js)
 const HINARIO5 = new Function(fs.readFileSync(path.join(aqui, '..', 'hinario5.js'), 'utf8') + '\nreturn HINARIO5;')();
 const todos = HINARIO5.map(([t, n, titulo]) => ({ key: `${t}${n}`, t, n, titulo }));
+// e as clássicas (classicas.js)
+const CLASSICAS = new Function(fs.readFileSync(path.join(aqui, '..', 'classicas.js'), 'utf8') + '\nreturn CLASSICAS;')();
+todos.push(...CLASSICAS.map((c, i) => ({ key: c.id, t: 'k', n: i + 1, titulo: c.titulo })));
 function escolher(expr) {
-  if (expr === 'todos') return todos;
+  if (expr === 'todos') return todos.filter(h => h.t !== 'k');
+  if (expr === 'classicas') return todos.filter(h => h.t === 'k');
   const saida = [];
   for (const parte of expr.split(',')) {
-    const m = parte.trim().toLowerCase().match(/^([hc]?)(\d+)(?:-[hc]?(\d+))?$/);
+    const m = parte.trim().toLowerCase().match(/^([hck]?)(\d+)(?:-[hck]?(\d+))?$/);
     if (!m) throw new Error('Não entendi: ' + parte);
     const t = m[1] || 'h', a = Number(m[2]), b = Number(m[3] || m[2]);
     saida.push(...todos.filter(h => h.t === t && h.n >= a && h.n <= b));
@@ -62,7 +66,7 @@ const fila = [...new Set(alvos.flatMap(escolher))];
 if (!fila.length) { console.error('Nenhum hino na lista.'); process.exit(1); }
 
 const nomeArquivo = (h, inst) => {
-  const num = h.t === 'c' ? `Coro ${String(h.n).padStart(2, '0')}` : `Hino ${String(h.n).padStart(3, '0')}`;
+  const num = h.t === 'c' ? `Coro ${String(h.n).padStart(2, '0')}` : h.t === 'k' ? `Classica ${String(h.n).padStart(2, '0')}` : `Hino ${String(h.n).padStart(3, '0')}`;
   return `${num} - ${h.titulo.replace(/[\\/:*?"<>|]/g, '').replace(/\.+$/, '').trim()} - ${inst}`;
 };
 const pasta = path.join(opc.saida, opc.inst);
@@ -115,6 +119,18 @@ async function gravar(browser, h) {
 }
 
 function descricao(i) {
+  if (i.classica) return `TÍTULO:\n${`${i.titulo} (${i.rotulo}) | ${i.instrumento} - notas e dedos`.slice(0, 100)}\n\nDESCRIÇÃO:\n` +
+`"${i.titulo}", de ${i.rotulo} — ${i.obra} —, com as notas e os dedos para ${i.instrumento.toLowerCase()}, na 1ª posição.
+
+É o tema principal, numa versão simplificada para estudar. As notas descem pelas quatro cordas. Cada uma mostra o dedo (0 = corda solta, 1 a 4 = dedos, ↑ = fora da 1ª posição) e o nome da nota. O órgão faz os acordes.
+
+Andamento: ${i.figura} = ${i.andamento} · Compasso ${i.compassos.join(', ')}
+
+Toque junto no jogo Trilha das Cordas, com o microfone ou o teclado:
+https://orander.github.io/trilha-das-cordas/#classicas
+
+#${i.instrumento.toLowerCase()} #musicaclassica #${i.rotulo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')}
+`;
   const titulo = `${i.rotulo} - ${i.titulo.replace(/\.+$/, '')} | ${i.instrumento} (${i.voz.toLowerCase()}) - Hinário 5`;
   return `TÍTULO:\n${titulo.slice(0, 100)}\n\nDESCRIÇÃO:\n` +
 `${i.rotulo} do Hinário 5, "${i.titulo}", com as notas e os dedos para ${i.instrumento.toLowerCase()} (voz ${i.voz.toLowerCase()}).

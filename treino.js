@@ -419,13 +419,14 @@ function terminarTreino() {
 }
 
 // ---------- Abas ----------
-const PAINEIS = { '#hinos': 'painelHinos', '#aprender': 'painelAprender', '#dedos': 'painelDedos' };
+const PAINEIS = { '#hinos': 'painelHinos', '#classicas': 'painelHinos', '#aprender': 'painelAprender', '#dedos': 'painelDedos' };
 function rota() {
   const aba = PAINEIS[location.hash] ? location.hash : '#hinos';
-  for (const [h, id] of Object.entries(PAINEIS)) $(id).hidden = h !== aba;
+  for (const id of new Set(Object.values(PAINEIS))) $(id).hidden = id !== PAINEIS[aba];
   document.querySelectorAll('.abas a').forEach(a => a.classList.toggle('ativa', a.getAttribute('href') === aba));
   if (aba !== '#dedos') pararTreino();
-  if (aba !== '#hinos') pararTesteMic();
+  if (PAINEIS[aba] !== 'painelHinos') pararTesteMic();
+  else { $('tituloIndice').textContent = aba === '#classicas' ? 'Clássicas' : 'Índice'; $('busca').value = ''; renderLista(); }
   if (aba === '#dedos') renderTreino();
   if (aba === '#aprender') renderAprender();
 }

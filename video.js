@@ -22,7 +22,7 @@
   const api = window.video = { pronto: false, erro: null, info: null };
 
   async function iniciar() {
-    const h = hinos.find(x => x.key === cfg.hino) || hinos.find(x => x.num === cfg.hino);
+    const h = hinos.find(x => x.key === cfg.hino) || classicas.find(x => x.key === cfg.hino) || hinos.find(x => x.num === cfg.hino);
     if (!h) throw new Error('Hino não encontrado: ' + cfg.hino);
     if (!INSTRUMENTOS[cfg.inst]) throw new Error('Instrumento desconhecido: ' + cfg.inst);
     // opções só desta página: nada é salvo
@@ -33,9 +33,12 @@
     if (cfg.voz !== null) op.vozes[cfg.inst] = Number(cfg.voz);
     mostrarTela('jogo');
     ajustarTela();
-    const r = await fetch(urlPartitura(h));
-    if (!r.ok) throw new Error('HTTP ' + r.status + ' ao buscar a partitura');
-    J = preparar(h, lerPartitura(await r.text()));
+    if (h.classica) J = preparar(h, montarClassica(h));
+    else {
+      const r = await fetch(urlPartitura(h));
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' ao buscar a partitura');
+      J = preparar(h, lerPartitura(await r.text()));
+    }
     Object.assign(J, { efeitos: [], aceso: [0, 0, 0, 0], pausado: false, fim: false });
     J.nEstrofes = J.part.seq.filter(s => s.inicio < J.tFimPart).reduce((a, s) => Math.max(a, s.estrofe), 1);
     // a música acaba quando a última nota (ou o último acorde do órgão) termina
@@ -47,7 +50,7 @@
     await document.fonts.ready;
     const fig = figuraReal(h);
     api.info = {
-      numero: h.num, rotulo: h.rotulo, titulo: h.titulo, instrumento: J.ins.nome, voz: VOZES[J.voz],
+      numero: h.num, rotulo: h.rotulo, classica: !!h.classica, obra: h.obra, titulo: h.titulo, instrumento: J.ins.nome, voz: VOZES[J.voz],
       estrofes: J.nEstrofes, andamento: Math.round((h.min + h.max) / 2 * cfg.vel / 100), figura: fig,
       compassos: h.compassos, duracao, fps: cfg.fps, quadros: Math.ceil(duracao * cfg.fps),
     };
@@ -112,7 +115,7 @@
     y += 18;
     ctx.fillStyle = '#3a2e22'; ctx.fillRect(xe, y - 24, 60, 2);
     texto(ctx, i.instrumento, xe, y + 16, '600 30px Fraunces', '#e8dfcc');
-    texto(ctx, `Voz: ${i.voz.toLowerCase()}`, xe, y + 52, '500 20px "Public Sans"', '#a89c89');
+    texto(ctx, i.classica ? 'Melodia' : `Voz: ${i.voz.toLowerCase()}`, xe, y + 52, '500 20px "Public Sans"', '#a89c89');
     texto(ctx, `${i.figura} = ${i.andamento}  ·  ${i.compassos.join(' · ')}`, xe, y + 84, '500 20px "Public Sans"', '#a89c89');
     if (J.nEstrofes > 1 && g >= 0) {
       const est = [...J.pausas].reverse().find(p => g >= p.ini)?.estrofe ?? 1;
@@ -174,7 +177,7 @@
     let y = 540;
     for (const l of quebrar(ctx, i.titulo, 1500)) { texto(ctx, l, cx, y, '600 96px Fraunces', '#f3ede1', 'center'); y += 110; }
     ctx.fillStyle = '#3a2e22'; ctx.fillRect(cx - 60, y - 40, 120, 2);
-    texto(ctx, `${i.instrumento}  ·  voz ${i.voz.toLowerCase()}`, cx, y + 40, '600 44px Fraunces', '#e8dfcc', 'center');
+    texto(ctx, i.classica ? `${i.instrumento}  ·  ${i.obra}` : `${i.instrumento}  ·  voz ${i.voz.toLowerCase()}`, cx, y + 40, '600 44px Fraunces', '#e8dfcc', 'center');
     ctx.globalAlpha = 1;
   }
   function cartaoFecho(ctx, alfa) {
@@ -182,7 +185,7 @@
     cartao(ctx, alfa * 0.94);
     texto(ctx, 'TRILHA DAS CORDAS', cx, 400, '600 24px "Public Sans"', '#d17c86', 'center');
     texto(ctx, 'Agora é a sua vez', cx, 510, '600 84px Fraunces', '#f3ede1', 'center');
-    texto(ctx, 'Toque este hino no jogo, com o microfone ou o teclado:', cx, 600, '500 30px "Public Sans"', '#a89c89', 'center');
+    texto(ctx, `Toque ${api.info.classica ? 'esta música' : 'este hino'} no jogo, com o microfone ou o teclado:`, cx, 600, '500 30px "Public Sans"', '#a89c89', 'center');
     texto(ctx, 'orander.github.io/trilha-das-cordas', cx, 670, '600 44px Fraunces', '#e8dfcc', 'center');
     ctx.globalAlpha = 1;
   }

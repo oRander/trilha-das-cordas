@@ -54,6 +54,16 @@ const hinos = HINARIO5.map(([t, numero, titulo, compassos, figura, min, max]) =>
   key: `${t}${numero}`, numero, titulo, compassos, figura, min, max, arquivo: t === 'c' ? 'coro' : 'hino',
   num: t === 'c' ? `C${numero}` : String(numero), rotulo: t === 'c' ? `Coro ${numero}` : `Hino ${numero}`,
 }));
+const classicas = CLASSICAS.map((c, i) => ({
+  ...c, key: c.id, num: String(i + 1), rotulo: c.autor, compassos: [c.compasso], min: c.bpm[0], max: c.bpm[1], classica: true,
+}));
+const abaClassicas = () => location.hash === '#classicas';
+// clássicas: a melodia desce uma ou mais oitavas para caber na 1ª posição de cada instrumento
+function oitavaDaClassica(part, ins) {
+  const mel = part.notas.filter(n => n.partes.length).map(n => n.som + ins.desloc), topo = ins.cordas[3] + ins.dedos.length - 1;
+  const fora = k => mel.filter(m => m + k < ins.cordas[0] || m + k > topo).length;
+  return [0, -12, -24, -36].reduce((melhor, k) => fora(k) < fora(melhor) ? k : melhor, 0);
+}
 function figuraReal(h) {
   const [n, d] = h.compassos[0].split('/').map(Number);
   return d === 8 && n % 3 === 0 && n > 3 && h.figura === 'semínima' ? 'semínima pontuada' : h.figura;
@@ -115,8 +125,8 @@ function mostrarBpm() {
   for (const p of ['p', 'r']) {
     $(p + 'Bpm').value = atual;
     $(p + 'BpmNota').innerHTML = op.bpmHino[h.key] != null
-      ? `Hinário: ${h.min === h.max ? h.min : h.min + ' a ' + h.max} bpm · <button type="button" class="link" data-bpm-hinario>usar o do hinário</button>`
-      : `Andamento do hinário (${h.min === h.max ? h.min : h.min + ' a ' + h.max} bpm${op.vel !== 100 ? ', ' + op.vel + '%' : ''})`;
+      ? `${h.classica ? 'Sugerido' : 'Hinário'}: ${h.min === h.max ? h.min : h.min + ' a ' + h.max} bpm · <button type="button" class="link" data-bpm-hinario>usar o ${h.classica ? 'sugerido' : 'do hinário'}</button>`
+      : `Andamento ${h.classica ? 'sugerido' : 'do hinário'} (${h.min === h.max ? h.min : h.min + ' a ' + h.max} bpm${op.vel !== 100 ? ', ' + op.vel + '%' : ''})`;
   }
   $('bContinuar').textContent = mudou ? `Recomeçar a ${atual} bpm` : 'Continuar';
   $('bRecomecar').hidden = mudou;
@@ -153,16 +163,20 @@ const semAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function renderLista() {
   const q = semAcento($('busca').value.trim());
   const recordes = loja.ler('recordes', {});
-  const achados = hinos.filter(h => !q || semAcento(`${h.num} ${h.titulo} ${h.rotulo}`).includes(q) || h.num.toLowerCase() === q);
+  const cl = abaClassicas();
+  $('notaClassicas').hidden = !cl;
+  $('voz').closest('label').hidden = cl;
+  $('busca').placeholder = cl ? 'Título ou compositor' : 'Número ou título';
+  const achados = (cl ? classicas : hinos).filter(h => !q || semAcento(`${h.num} ${h.titulo} ${h.rotulo}`).includes(q) || h.num.toLowerCase() === q);
   $('lista').innerHTML = achados.length ? achados.map(h => {
     const r = recordes[chaveRecorde(h)];
     return `<li tabindex="0" data-key="${h.key}"><span class="num">${h.num}</span>
       <span class="tit">${h.titulo}</span><span class="pontilhado"></span>
-      <span class="meta">${h.compassos.join(' · ')} · ${op.bpmHino[h.key] != null ? '<b class="meu-bpm" title="BPM ajustado por você">' + bpmDe(h) + ' bpm</b>' : bpmDe(h) + ' bpm'}${r ? `<span class="est">${estrelasTxt(r.estrelas)}</span>` : ''}</span></li>`;
-  }).join('') : '<li class="vazio">Nenhum hino encontrado.</li>';
+      <span class="meta">${h.classica ? h.autor + ' · ' : ''}${h.compassos.join(' · ')} · ${op.bpmHino[h.key] != null ? '<b class="meu-bpm" title="BPM ajustado por você">' + bpmDe(h) + ' bpm</b>' : bpmDe(h) + ' bpm'}${r ? `<span class="est">${estrelasTxt(r.estrelas)}</span>` : ''}</span></li>`;
+  }).join('') : `<li class="vazio">Nenhum${cl ? 'a música encontrada' : ' hino encontrado'}.</li>`;
 }
 $('busca').addEventListener('input', renderLista);
-$('lista').addEventListener('click', e => { const li = e.target.closest('[data-key]'); if (li) jogar(hinos.find(h => h.key === li.dataset.key)); });
+$('lista').addEventListener('click', e => { const li = e.target.closest('[data-key]'); if (li) jogar([...hinos, ...classicas].find(h => h.key === li.dataset.key)); });
 $('lista').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.closest('[data-key]')?.click(); });
 
 // ---------- Teste do microfone (no menu) ----------
@@ -223,6 +237,7 @@ async function jogar(h) {
   $('hTitulo').textContent = `${h.num} · ${h.titulo}`; $('hSub').textContent = '';
   $('hPontos').textContent = '0'; $('hCombo').textContent = '';
   avisar('Carregando partitura…', '');
+  if (h.classica) { J = preparar(h, montarClassica(h)); comecar(); return; }
   try {
     let texto = cachePartituras.get(h.key);
     if (!texto) {
@@ -267,8 +282,9 @@ function preparar(h, part) {
     if (!ant || (voz % 2 === 0 ? n.som > ant.som : n.som < ant.som)) porT.set(n.t, n);
   }
   const brutas = [...porT.values()].sort((a, b) => a.t - b.t);
+  const oitava = h.classica ? oitavaDaClassica(part, ins) : 0;
   const notas = brutas.map((n, i) => {
-    let m = n.som + ins.desloc;
+    let m = n.som + ins.desloc + oitava;
     while (m < ins.cordas[0]) m += 12;
     const prox = brutas[i + 1]?.t ?? Infinity;
     return { t: noJogo(n.t), dur: Math.max(60, Math.min(n.dur, prox - n.t, tFim - n.t)), m, nome: nomePorTpc(n.tpc), ...dedilhar(m, ins) };
@@ -310,7 +326,7 @@ function comecar() {
   silenciar();
   $('pausa').hidden = true; $('resultado').hidden = true;
   const nEst = J.part.seq.filter(s => s.inicio < J.tFimPart).reduce((a, s) => Math.max(a, s.estrofe), 1);
-  $('hSub').textContent = `${J.ins.nome} · ${VOZES[J.voz]} · ${op.modo === 'mic' ? 'microfone' : 'teclado'} · ${bpmDe(J.h)} bpm` + (nEst > 1 ? ` · ${nEst} estrofes` : '');
+  $('hSub').textContent = `${J.ins.nome} · ${J.h.classica ? 'melodia' : VOZES[J.voz]} · ${op.modo === 'mic' ? 'microfone' : 'teclado'} · ${bpmDe(J.h)} bpm` + (nEst > 1 ? ` · ${nEst} estrofes` : '');
   const id = ++J.quadroId;
   requestAnimationFrame(t => quadro(J, id));
 }

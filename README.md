@@ -25,6 +25,21 @@ Jogo de ritmo para **violino, viola, violoncelo e contrabaixo** com os hinos do 
 - Só a 1ª estrofe ou o hino inteiro, com uma pausa entre as estrofes (1 tempo, 2 tempos ou 1 compasso) e a contagem na tela para a próxima entrar
 - Pontos, combo com multiplicador (até ×4), bônus de afinação no modo microfone, estrelas e recorde por hino
 
+## Clássicas
+
+Uma aba com temas famosos em domínio público, para tocar do mesmo jeito que os hinos:
+
+1. Ode à alegria (Beethoven)
+2. Minueto em Sol (Petzold, atribuído a Bach)
+3. Cânone em Ré (Pachelbel)
+4. Für Elise (Beethoven)
+5. Largo do Novo Mundo (Dvořák)
+6. O Lago dos Cisnes (Tchaikovsky)
+7. Marcha turca (Mozart)
+8. Ah, vous dirai-je, maman (Mozart)
+
+São versões simplificadas, só o tema principal, numa voz e na 1ª posição. O órgão toca os acordes. Nos instrumentos graves, a melodia desce de oitava. As músicas ficam escritas em texto no `classicas.js` (notas como `F#4q`, compassos separados por `|`), então é fácil acrescentar outras.
+
 ## Aprender
 
 Uma trilha de 19 lições para quem está começando no violino, em quatro partes:
@@ -61,6 +76,7 @@ O jogo tem um modo vídeo, em que o hino toca sozinho em 1920×1080: as notas de
 ```
 node gravar.mjs 1-10 --inst violino
 node gravar.mjs todos --inst violoncelo --paralelo 3
+node gravar.mjs classicas --inst violino
 ```
 
 Os vídeos saem em `video/saida/<instrumento>/`, cada um com um `.txt` de título e descrição para o YouTube. Um vídeo que já existe é pulado (use `--refazer` para gravar de novo). Precisa do Google Chrome instalado. O ffmpeg vem junto pelo npm.
