@@ -269,7 +269,7 @@ function desenharBraco(dif) {
   const K = (base - topo) / (1 - 2 ** (-maxOff / 12));
   const Yo = o => topo + K * (1 - 2 ** (-o / 12));                 // distância real das notas no braço
   const posY = o => o <= 0.05 ? topo - 20 : Yo(o - 0.3);            // o dedo fica logo antes do ponto da nota
-  const xs = i => W * (0.2 + i * 0.2);
+  const xs = i => W * (0.2 + pistaDe(ins, i) * 0.2);
 
   // espelho de ébano, um pouco mais largo embaixo
   ctx.fillStyle = '#1f1b16';

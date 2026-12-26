@@ -27,12 +27,15 @@ const VALOR = { 'colcheia': 1, 'semínima': 2, 'semínima pontuada': 3, 'mínima
 const INSTRUMENTOS = {
   violino:     { nome: 'Violino',     cordas: [55, 62, 69, 76], dedos: [0, 1, 1, 2, 2, 3, 3, 4], voz: 0, desloc: 0 },
   viola:       { nome: 'Viola',       cordas: [48, 55, 62, 69], dedos: [0, 1, 1, 2, 2, 3, 3, 4], voz: 1, desloc: 0 },
-  violoncelo:  { nome: 'Violoncelo',  cordas: [36, 43, 50, 57], dedos: [0, 1, 1, 2, 3, 4, 4],    voz: 3, desloc: 0, oitavaLivre: true },
+  violoncelo:  { nome: 'Violoncelo',  cordas: [36, 43, 50, 57], dedos: [0, 1, 1, 2, 3, 4, 4],    voz: 3, desloc: 0, oitavaLivre: true, invertido: true },
   contrabaixo: { nome: 'Contrabaixo', cordas: [28, 33, 38, 43], dedos: [0, 1, 1, 2, 4],          voz: 3, desloc: -12, oitavaLivre: true },
 };
 const CORES = ['#d9a441', '#93b98a', '#86a8cf', '#d17c86'];   // ocre, sálvia, azul-ardósia, rosa-vinho
 const SERIF = '"Fraunces", Georgia, serif', SANS = '"Public Sans", system-ui, sans-serif';
 const TECLAS = ['d', 'f', 'j', 'k'];
+// pista na tela de cada corda: no violoncelo o músico vê as cordas ao contrário (Lá à esquerda, Dó à direita)
+// a troca é a mesma nos dois sentidos: corda → pista e pista → corda
+const pistaDe = (ins, c) => ins && ins.invertido ? 3 - c : c;
 // modo vídeo (index.html?video=h12): o hino toca sozinho para gravar, ver video.js
 const MODO_VIDEO = new URLSearchParams(location.search).has('video');
 let relogio = () => performance.now();   // o vídeo troca por um relógio próprio
@@ -76,7 +79,8 @@ function renderMenu() {
   $('voz').innerHTML = VOZES.map((v, i) => `<option value="${i}">${v}${i === inst().voz ? ' (comum para ' + inst().nome.toLowerCase() + ')' : ''}</option>`).join('');
   $('voz').value = vozAtual();
   const i = inst();
-  $('dicaCordas').textContent = `Pistas da esquerda para a direita: ${i.cordas.map(m => nomeMidi(m)).join(', ')}.` +
+  $('dicaCordas').textContent = `Pistas da esquerda para a direita: ${[0, 1, 2, 3].map(p => nomeMidi(i.cordas[pistaDe(i, p)])).join(', ')}.` +
+    (i.invertido ? ' No violoncelo as cordas aparecem como você as vê tocando: a mais aguda à esquerda.' : '') +
     (i.desloc ? ' O contrabaixo soa uma oitava abaixo do que está escrito.' : '');
   document.querySelectorAll('.modo').forEach(b => b.classList.toggle('ativo', b.dataset.modo === op.modo));
   $('testeMic').hidden = op.modo !== 'mic';
@@ -389,7 +393,7 @@ function efeito(corda, texto, cor) { J.efeitos.push({ corda, texto, cor, t: perf
 addEventListener('keydown', e => {
   if ($('jogo').hidden || e.repeat || MODO_VIDEO) return;
   const i = TECLAS.indexOf(e.key.toLowerCase());
-  if (i >= 0) { e.preventDefault(); apertar(i); }
+  if (i >= 0) { e.preventDefault(); apertar(pistaDe(J && J.ins, i)); }
   else if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); if ($('resultado').hidden) alternarPausa(); }
 });
 $('tela').addEventListener('pointerdown', e => {
@@ -397,7 +401,7 @@ $('tela').addEventListener('pointerdown', e => {
   const r = $('tela').getBoundingClientRect(), x = e.clientX - r.left;
   const { x0, larg } = geometria(r.width, r.height);
   const corda = Math.floor((x - x0) / (larg / 4));
-  if (corda >= 0 && corda < 4) apertar(corda);
+  if (corda >= 0 && corda < 4) apertar(pistaDe(J.ins, corda));
 });
 
 function alternarPausa() {
@@ -534,7 +538,7 @@ function desenhar(g) {
   for (let i = 0; i < 4; i++) if (acesa(i)) {
     const luz = ctx.createLinearGradient(0, yToque, 0, yToque - H * 0.45);
     luz.addColorStop(0, CORES[i] + '40'); luz.addColorStop(1, CORES[i] + '00');
-    ctx.fillStyle = luz; ctx.fillRect(x0 + faixa * i, yToque - H * 0.45, faixa, H * 0.45);
+    ctx.fillStyle = luz; ctx.fillRect(x0 + faixa * pistaDe(J.ins, i), yToque - H * 0.45, faixa, H * 0.45);
   }
 
   // linhas de compasso
@@ -549,7 +553,7 @@ function desenhar(g) {
   // cordas: mais grossas no grave
   const esp = Math.max(0.8, Math.min(1.4, faixa / 180));
   for (let i = 0; i < 4; i++) {
-    const cx = x0 + faixa * (i + 0.5);
+    const cx = x0 + faixa * (pistaDe(J.ins, i) + 0.5);
     ctx.strokeStyle = acesa(i) ? CORES[i] : '#a99f8f';
     ctx.globalAlpha = acesa(i) ? 1 : 0.5;
     ctx.lineWidth = (3.6 - i * 0.7) * esp;
@@ -563,7 +567,7 @@ function desenhar(g) {
     const yC = Y(n.t), yF = Y(n.t + n.dur) + 6;   // pequeno espaço entre notas seguidas
     if (yC < -cab) break;
     if (yF > H) continue;
-    const cx = x0 + faixa * (n.corda + 0.5);
+    const cx = x0 + faixa * (pistaDe(J.ins, n.corda) + 0.5);
     const errada = n.estado === 'erro', certa = n.estado && !errada;
     const cor = errada ? '#4a433b' : CORES[n.corda];
     const tocando = certa && g >= n.t && g <= n.t + n.dur;
@@ -624,14 +628,14 @@ function desenhar(g) {
   // cavalete: a linha de toque
   ctx.fillStyle = '#e8dfcc'; ctx.fillRect(x0 - 8, yToque - 3, larg + 16, 6);
   for (let i = 0; i < 4; i++) {
-    const cx = x0 + faixa * (i + 0.5);
+    const cx = x0 + faixa * (pistaDe(J.ins, i) + 0.5);
     if (acesa(i)) { ctx.fillStyle = CORES[i]; ctx.fillRect(cx - faixa * 0.4, yToque - 3, faixa * 0.8, 6); }
     ctx.fillStyle = acesa(i) ? CORES[i] : '#e8dfcc';
     ctx.font = `800 ${Math.round(Math.min(30, 16 + faixa / 25))}px ${SERIF}`;
     ctx.fillText(NOMES[J.ins.cordas[i] % 12], cx, yToque + 24);
     if (op.modo === 'teclado') {
       ctx.fillStyle = '#7d7365'; ctx.font = `600 11px ${SANS}`;
-      ctx.fillText('TECLA ' + TECLAS[i].toUpperCase(), cx, yToque + 46);
+      ctx.fillText('TECLA ' + TECLAS[pistaDe(J.ins, i)].toUpperCase(), cx, yToque + 46);
     }
   }
 
@@ -660,7 +664,7 @@ function desenhar(g) {
     const k = (agora - e.t) / 700;
     ctx.globalAlpha = 1 - k; ctx.fillStyle = e.cor;
     ctx.font = `italic 500 ${Math.round(Math.min(24, 15 + faixa / 30))}px ${SERIF}`;
-    ctx.fillText(e.texto, x0 + faixa * (e.corda + 0.5), yToque - cab * 0.9 - k * 34);
+    ctx.fillText(e.texto, x0 + faixa * (pistaDe(J.ins, e.corda) + 0.5), yToque - cab * 0.9 - k * 34);
   }
   ctx.globalAlpha = 1;
 
