@@ -15,14 +15,41 @@ const ROTULOS = {
   contrabaixo: ['corda solta', '1º dedo (meia posição)', '1º dedo', '2º dedo', '4º dedo'],
 };
 const maior = t => [0, 2, 4, 5, 7, 9, 11, 12].map(x => t + x);
+const menor = t => [0, 2, 3, 5, 7, 8, 10, 12].map(x => t + x);
 const exEscala = (nome, t, extra = {}) => ({ id: 'esc' + t, nome: 'Escala de ' + nome, desc: 'Uma oitava, na 1ª posição.', notas: maior(t), ...extra });
+const exMenor = (nome, t, extra = {}) => ({ id: 'escm' + t, nome: `Escala de ${nome} menor`, desc: 'Menor natural, uma oitava. Sobe e desce.', notas: menor(t), ...extra });
+const exArpejo = (nome, t, topo) => ({ id: 'arp' + t, nome: `Arpejo de ${nome} maior`, desc: 'Só as notas do acorde: 1ª, 3ª e 5ª da escala.', notas: [0, 4, 7, 12, 16, 19, 24].map(x => t + x).filter(m => m <= topo) });
+// melodias para começar: a mesma música em cada instrumento, na oitava que cabe na 1ª posição
+const MELODIAS = [
+  { id: 'mel1', nome: 'Brilha, brilha, estrelinha', desc: 'A primeira música de muitos alunos de cordas: notas repetidas, sem pressa.',
+    notas: [69, 69, 76, 76, 78, 78, 76, 74, 74, 73, 73, 71, 71, 69] },
+  { id: 'mel2', nome: 'Ode à alegria', desc: 'Beethoven. Notas vizinhas, quase sem saltos.',
+    notas: [66, 66, 67, 69, 69, 67, 66, 64, 62, 62, 64, 66, 66, 64, 64] },
+  { id: 'mel3', nome: 'Parabéns a você', desc: 'Tem saltos maiores e troca de corda.',
+    notas: [62, 62, 64, 62, 67, 66, 62, 62, 64, 62, 69, 67, 62, 62, 74, 71, 67, 66, 64, 72, 72, 71, 67, 69, 67] },
+];
+function melodiasDe(ins) {
+  const topo = ins.cordas[3] + ins.dedos.length - 1;
+  return MELODIAS.map(m => {
+    const d = [0, -12, -24, -36].find(d => Math.min(...m.notas) + d >= ins.cordas[0] && Math.max(...m.notas) + d <= topo);
+    return d === undefined ? null : { ...m, notas: m.notas.map(n => n + d), melodia: true };
+  }).filter(Boolean);
+}
 
 function exerciciosDe(k) {
   const soltas = { id: 'soltas', nome: 'Cordas soltas', desc: 'Arco reto e corda afinada, antes de pôr os dedos.', offs: [0] };
   if (k === 'violino' || k === 'viola') {
     const escalas = k === 'violino'
-      ? [exEscala('Sol maior', 55), exEscala('Ré maior', 62), exEscala('Lá maior', 69), exEscala('Dó maior', 60)]
-      : [exEscala('Dó maior', 48), exEscala('Sol maior', 55), exEscala('Ré maior', 62)];
+      ? [exEscala('Sol maior', 55), exEscala('Ré maior', 62), exEscala('Lá maior', 69), exEscala('Dó maior', 60),
+        exEscala('Fá maior', 65, { bemois: true }), exEscala('Si♭ maior', 58, { bemois: true }),
+        { id: 'esc55x2', nome: 'Sol maior em duas oitavas', desc: 'Da corda Sol solta até o Sol da corda Mi, passando pelas quatro cordas.', notas: [...maior(55), ...maior(67).slice(1)] },
+        exMenor('Lá', 69), exMenor('Mi', 64), exMenor('Ré', 62, { bemois: true }),
+        exArpejo('Sol', 55, 83), exArpejo('Ré', 62, 83), exArpejo('Lá', 57, 83)]
+      : [exEscala('Dó maior', 48), exEscala('Sol maior', 55), exEscala('Ré maior', 62),
+        exEscala('Fá maior', 53, { bemois: true }), exEscala('Si♭ maior', 58, { bemois: true }),
+        { id: 'esc48x2', nome: 'Dó maior em duas oitavas', desc: 'Da corda Dó solta até o Dó da corda Lá, passando pelas quatro cordas.', notas: [...maior(48), ...maior(60).slice(1)] },
+        exMenor('Ré', 50, { bemois: true }), exMenor('Lá', 57), exMenor('Sol', 55, { bemois: true }),
+        exArpejo('Dó', 48, 76), exArpejo('Sol', 55, 76), exArpejo('Ré', 50, 76)];
     return [
       soltas,
       { id: 'd1', nome: '1º dedo', desc: 'Corda solta e 1º dedo, um tom acima.', offs: [0, 2] },
@@ -33,6 +60,7 @@ function exerciciosDe(k) {
       { id: 'd3alto', nome: '3º dedo alto', desc: '3º dedo meio tom acima, colado no lugar do 4º.', offs: [0, 2, 4, 6] },
       { id: 'd4', nome: '4º dedo', desc: 'O 4º dedo tem que soar igual à corda solta de cima.', offs: [0, 5, 7], cordas: [0, 1, 2] },
       ...escalas,
+      ...melodiasDe(INSTRUMENTOS[k]),
       { id: 'tudo', nome: 'Tudo misturado', desc: 'Qualquer dedo, em qualquer corda, sorteado.', offs: [0, 1, 2, 3, 4, 5, 6, 7], aleatorio: true },
     ];
   }
@@ -42,6 +70,7 @@ function exerciciosDe(k) {
     { id: 'recuo', nome: '1º dedo recuado', desc: 'Extensão para trás: o 1º dedo recua meio tom.', offs: [0, 1, 3, 5], bemois: true },
     { id: 'estendido', nome: '4º dedo estendido', desc: 'O 4º dedo abre meio tom além da posição.', offs: [0, 5, 6] },
     exEscala('Dó maior', 36), exEscala('Sol maior', 43), exEscala('Ré maior', 50),
+    ...melodiasDe(INSTRUMENTOS.violoncelo),
     { id: 'tudo', nome: 'Tudo misturado', desc: 'Qualquer dedo, em qualquer corda, sorteado.', offs: [0, 1, 2, 3, 4, 5, 6], aleatorio: true },
   ];
   return [
@@ -49,6 +78,7 @@ function exerciciosDe(k) {
     { id: 'pos1', nome: '1ª posição', desc: 'Dedos 1, 2 e 4, cada um meio tom acima do outro.', offs: [0, 2, 3, 4] },
     { id: 'meia', nome: 'Meia posição', desc: 'O 1º dedo colado na pestana.', offs: [0, 1], bemois: true },
     exEscala('Sol maior', 31), exEscala('Fá maior', 29, { bemois: true }),
+    ...melodiasDe(INSTRUMENTOS.contrabaixo),
     { id: 'tudo', nome: 'Tudo misturado', desc: 'Qualquer dedo, em qualquer corda, sorteado.', offs: [0, 1, 2, 3, 4], aleatorio: true },
   ];
 }
@@ -70,7 +100,8 @@ function renderTreino() {
   document.querySelectorAll('#tOrdem .inst').forEach(b => b.classList.toggle('ativo', b.dataset.ordem === tOp.ordem));
   document.querySelectorAll('#tRigor .inst').forEach(b => b.classList.toggle('ativo', b.dataset.rigor === tOp.rigor));
   $('tRigorDesc').textContent = RIGOR[tOp.rigor].desc;
-  $('tOrdemNota').hidden = !atual.aleatorio;
+  $('tOrdemNota').hidden = !atual.aleatorio && !atual.melodia;
+  $('tOrdemNota').textContent = atual.melodia ? 'Numa melodia, as notas vão na ordem da música.' : 'Este exercício é sempre sorteado.';
 }
 
 $('tInstrumentos').addEventListener('click', e => {
@@ -103,6 +134,7 @@ function montarAlvos(ex) {
   const base = ex.notas
     ? ex.notas.map(m => alvoDe(m, dedilhar(m, ins).corda, ins, ex))
     : (ex.cordas || [0, 1, 2, 3]).flatMap(c => ex.offs.map(o => alvoDe(ins.cordas[c] + o, c, ins, ex)));
+  if (ex.melodia) return base;
   if (tOp.ordem === 'sorteada' || ex.aleatorio) {
     const out = [];
     while (out.length < 16) {
@@ -383,14 +415,19 @@ function terminarTreino() {
   $('tVoltarEx').addEventListener('click', pararTreino);
   $('tAtivo').hidden = true; $('tRelatorio').hidden = false; $('tInicio').hidden = true;
   renderTreino();
+  if (typeof aoTerminarTreino === 'function') aoTerminarTreino(T.ex, R.length === T.alvos.length ? estrelas : 0);
 }
 
 // ---------- Abas ----------
+const PAINEIS = { '#hinos': 'painelHinos', '#aprender': 'painelAprender', '#dedos': 'painelDedos' };
 function rota() {
-  const dedos = location.hash === '#dedos';
-  $('painelHinos').hidden = dedos; $('painelDedos').hidden = !dedos;
-  document.querySelectorAll('.abas a').forEach(a => a.classList.toggle('ativa', a.getAttribute('href') === (dedos ? '#dedos' : '#hinos')));
-  if (dedos) { pararTesteMic(); renderTreino(); } else pararTreino();
+  const aba = PAINEIS[location.hash] ? location.hash : '#hinos';
+  for (const [h, id] of Object.entries(PAINEIS)) $(id).hidden = h !== aba;
+  document.querySelectorAll('.abas a').forEach(a => a.classList.toggle('ativa', a.getAttribute('href') === aba));
+  if (aba !== '#dedos') pararTreino();
+  if (aba !== '#hinos') pararTesteMic();
+  if (aba === '#dedos') renderTreino();
+  if (aba === '#aprender') renderAprender();
 }
 addEventListener('hashchange', rota);
 rota();

@@ -25,6 +25,17 @@ Jogo de ritmo para **violino, viola, violoncelo e contrabaixo** com os hinos do 
 - Só a 1ª estrofe ou o hino inteiro, com uma pausa entre as estrofes (1 tempo, 2 tempos ou 1 compasso) e a contagem na tela para a próxima entrar
 - Pontos, combo com multiplicador (até ×4), bônus de afinação no modo microfone, estrelas e recorde por hino
 
+## Aprender
+
+Uma trilha de 19 lições para quem está começando no violino, em quatro partes:
+
+- **Primeiros passos:** o violino e o arco, as quatro cordas e as sete notas
+- **Os dedos:** tom e semitom, o 1º dedo, o padrão de Ré maior (2º dedo alto), onde fica cada nota, o 4º dedo, o padrão de Sol maior (2º dedo baixo) e quando o 2º dedo é alto ou baixo
+- **Escalas:** Ré, Sol e Lá maior, e os sustenidos de cada uma
+- **Primeiras músicas:** três melodias e o caminho para tocar o primeiro hino
+
+Cada lição tem uma explicação curta, o braço desenhado com o lugar dos dedos e botões para ouvir. No fim vem a prática: um quiz ali mesmo (acerte 75% para concluir) ou um exercício do Treino de dedos (2 estrelas para concluir). O progresso fica salvo no aparelho.
+
 ## Treino de dedos
 
 Uma aba para treinar o lugar de cada dedo, com o microfone:
@@ -34,6 +45,8 @@ Uma aba para treinar o lugar de cada dedo, com o microfone:
 - O treino mede onde o dedo cai na primeira tentativa, antes de corrigir. Só conta como "certa de primeira" se o dedo já cair no lugar
 - Três níveis de rigor: leve (±25 cents), normal (±15 cents) e exigente (±8 cents)
 - Exercícios por padrão de dedos (2º dedo alto, 2º dedo baixo, 1º dedo baixo, 4º dedo...), escalas e tudo misturado, para os quatro instrumentos
+- No violino e na viola, também escalas de Fá e Si♭ maior, uma escala em duas oitavas, escalas menores e arpejos
+- Três melodias para começar, em todos os instrumentos: Brilha, brilha, estrelinha; Ode à alegria; e Parabéns a você. As notas vão na ordem da música
 - Relatório no final, dedo por dedo: se ele cai no lugar, alto, baixo ou cada vez num lugar, com a dica do que corrigir
 
 Funciona direto no navegador, sem instalar nada. Os recordes ficam salvos no próprio aparelho.

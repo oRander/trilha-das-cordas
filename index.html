@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=2026-12-25b">
+<link rel="stylesheet" href="estilo.css?v=2026-12-26">
 </head>
 <body>
 
@@ -20,7 +20,7 @@
     <p class="sobre">Hinário 5 · violino · viola · violoncelo · contrabaixo</p>
     <h1>Trilha das Cordas</h1>
     <p class="lide">As notas da sua voz descem pelas quatro cordas, com o dedo e o nome de cada uma. Toque na hora certa. O órgão faz a introdução e acompanha.</p>
-    <nav class="abas"><a href="#hinos">Hinos</a><a href="#dedos">Treino de dedos</a></nav>
+    <nav class="abas"><a href="#hinos">Hinos</a><a href="#aprender">Aprender</a><a href="#dedos">Treino de dedos</a></nav>
   </header>
 
   <main class="folha" id="painelHinos">
@@ -102,6 +102,15 @@
       </div>
       <ol id="lista" class="lista"></ol>
     </section>
+  </main>
+
+  <main class="folha" id="painelAprender" hidden>
+    <aside class="ajustes trilha">
+      <p class="nota a-para">Trilha para quem está começando no <strong>violino</strong>: as cordas, os dedos, as primeiras escalas e as primeiras músicas.</p>
+      <div class="a-progresso" id="aProgresso"></div>
+      <div id="aLicoes"></div>
+    </aside>
+    <section class="palco aprender" id="aLicao" aria-live="polite"></section>
   </main>
 
   <main class="folha" id="painelDedos" hidden>
@@ -240,11 +249,12 @@
   </div>
 </div>
 
-<script src="hinario5.js?v=2026-12-25b"></script>
-<script src="leitor.js?v=2026-12-25b"></script>
-<script src="som.js?v=2026-12-25b"></script>
-<script src="jogo.js?v=2026-12-25b"></script>
-<script src="treino.js?v=2026-12-25b"></script>
-<script src="video.js?v=2026-12-25b"></script>
+<script src="hinario5.js?v=2026-12-26"></script>
+<script src="leitor.js?v=2026-12-26"></script>
+<script src="som.js?v=2026-12-26"></script>
+<script src="jogo.js?v=2026-12-26"></script>
+<script src="aprender.js?v=2026-12-26"></script>
+<script src="treino.js?v=2026-12-26"></script>
+<script src="video.js?v=2026-12-26"></script>
 </body>
 </html>
