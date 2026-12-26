@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=2026-12-25">
+<link rel="stylesheet" href="estilo.css?v=2026-12-25b">
 </head>
 <body>
 
@@ -55,24 +55,10 @@
 
       <section>
         <h2>Execução</h2>
-        <div class="campo"><span>Andamento</span>
-          <div class="segmentos dois">
-            <button class="inst" data-and="hinario"><b>Do hinário</b><small>em %</small></button>
-            <button class="inst" data-and="bpm"><b>BPM fixo</b><small>você escolhe</small></button>
-          </div>
-        </div>
         <label class="campo" id="campoVel"><span>Velocidade <output id="velTxt">100%</output></span>
           <input type="range" id="vel" min="50" max="100" step="5">
         </label>
-        <div class="campo" id="campoBpm" hidden><span>Batidas por minuto</span>
-          <div class="bpm-linha">
-            <button type="button" id="bpmMenos" aria-label="Menos 1 bpm">−</button>
-            <input type="number" id="bpmNum" min="30" max="180" step="1" inputmode="numeric">
-            <button type="button" id="bpmMais" aria-label="Mais 1 bpm">+</button>
-          </div>
-          <input type="range" id="bpm" min="30" max="180" step="1">
-          <small class="nota">Na figura de tempo de cada hino (semínima, mínima…), como no hinário.</small>
-        </div>
+        <p class="nota">Para mudar o BPM de um hino, abra o hino e aperte Pausa (ou a barra de espaço). O BPM fica guardado só para ele.</p>
         <label class="campo"><span>Estrofes</span>
           <select id="estrofes">
             <option value="1">Só a 1ª estrofe</option>
@@ -213,6 +199,15 @@
     <div class="cartao">
       <p class="sobre">Pausado</p>
       <h2 id="pTitulo">Continue quando quiser</h2>
+      <div class="bpm-cartao">
+        <span class="sobre">Andamento</span>
+        <div class="bpm-linha">
+          <button type="button" id="pBpmMenos" aria-label="Menos 1 bpm">−</button>
+          <label><input type="number" id="pBpm" min="30" max="200" step="1" inputmode="numeric"><small>bpm</small></label>
+          <button type="button" id="pBpmMais" aria-label="Mais 1 bpm">+</button>
+        </div>
+        <p class="nota" id="pBpmNota"></p>
+      </div>
       <button id="bContinuar" class="principal">Continuar</button>
       <button id="bRecomecar" class="secundario">Recomeçar</button>
       <button id="bSair" class="link">Escolher outro hino</button>
@@ -230,17 +225,26 @@
         <div><b id="rCombo"></b><small>maior combo</small></div>
       </div>
       <div id="rDetalhe" class="detalhe"></div>
+      <div class="bpm-cartao">
+        <span class="sobre">Andamento</span>
+        <div class="bpm-linha">
+          <button type="button" id="rBpmMenos" aria-label="Menos 1 bpm">−</button>
+          <label><input type="number" id="rBpm" min="30" max="200" step="1" inputmode="numeric"><small>bpm</small></label>
+          <button type="button" id="rBpmMais" aria-label="Mais 1 bpm">+</button>
+        </div>
+        <p class="nota" id="rBpmNota"></p>
+      </div>
       <button id="bDeNovo" class="principal">Jogar de novo</button>
       <button id="bVoltar" class="link">Escolher outro hino</button>
     </div>
   </div>
 </div>
 
-<script src="hinario5.js?v=2026-12-25"></script>
-<script src="leitor.js?v=2026-12-25"></script>
-<script src="som.js?v=2026-12-25"></script>
-<script src="jogo.js?v=2026-12-25"></script>
-<script src="treino.js?v=2026-12-25"></script>
-<script src="video.js?v=2026-12-25"></script>
+<script src="hinario5.js?v=2026-12-25b"></script>
+<script src="leitor.js?v=2026-12-25b"></script>
+<script src="som.js?v=2026-12-25b"></script>
+<script src="jogo.js?v=2026-12-25b"></script>
+<script src="treino.js?v=2026-12-25b"></script>
+<script src="video.js?v=2026-12-25b"></script>
 </body>
 </html>

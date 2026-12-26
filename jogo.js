@@ -65,7 +65,7 @@ function urlPartitura(h) {
 
 // ---------- Opções ----------
 const op = Object.assign({
-  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, andamento: 'hinario', bpm: 72, estrofes: '1', pausaEstrofe: '2', mostrar: 'ambos',
+  inst: 'violino', vozes: {}, modo: 'teclado', vel: 100, bpmHino: {}, estrofes: '1', pausaEstrofe: '2', mostrar: 'ambos',
   intro: true, acomp: true, melodia: false, volume: 0.8,
 }, loja.ler('opcoes', {}));
 const salvarOpcoes = () => loja.gravar('opcoes', op);
@@ -86,7 +86,6 @@ function renderMenu() {
   $('testeMic').hidden = op.modo !== 'mic';
   $('optMelodia').closest('label').style.opacity = op.modo === 'mic' ? .5 : 1;
   $('vel').value = op.vel; $('velTxt').textContent = op.vel + '%';
-  mostrarAndamento();
   $('estrofes').value = op.estrofes; $('pausaEstrofe').value = op.pausaEstrofe; $('mostrar').value = op.mostrar;
   $('optIntro').checked = op.intro; $('optAcomp').checked = op.acomp; $('optMelodia').checked = op.melodia;
   $('volume').value = op.volume;
@@ -103,30 +102,42 @@ document.querySelectorAll('.modo').forEach(b => b.addEventListener('click', () =
 }));
 $('vel').addEventListener('input', () => { op.vel = Number($('vel').value); $('velTxt').textContent = op.vel + '%'; salvarOpcoes(); renderLista(); });
 
-// ---------- Andamento: pelo hinário (em %) ou BPM fixo ----------
-const BPM_MIN = 30, BPM_MAX = 180;
-// batidas por minuto que o hino vai ter, na figura de tempo dele (semínima, mínima, semínima pontuada…)
-function bpmDe(h) {
-  return op.andamento === 'bpm' ? op.bpm : Math.round((h.min + h.max) / 2 * op.vel / 100);
-}
-function mostrarAndamento() {
-  document.querySelectorAll('[data-and]').forEach(b => b.classList.toggle('ativo', b.dataset.and === op.andamento));
-  $('campoVel').hidden = op.andamento === 'bpm';
-  $('campoBpm').hidden = op.andamento !== 'bpm';
-  $('bpm').value = op.bpm; $('bpmNum').value = op.bpm;
+// ---------- Andamento de cada hino ----------
+// cada hino começa no andamento do hinário (média do mínimo e do máximo, vezes a velocidade em %);
+// o BPM ajustado na pausa ou no resultado fica guardado só para aquele hino
+const BPM_MIN = 30, BPM_MAX = 200;
+const bpmHinario = h => Math.round((h.min + h.max) / 2 * op.vel / 100);
+const bpmDe = h => op.bpmHino[h.key] ?? bpmHinario(h);
+// controles de BPM nos cartões de pausa e de resultado (prefixo p ou r)
+function mostrarBpm() {
+  if (!J) return;
+  const h = J.h, atual = bpmDe(h), mudou = atual !== Math.round(J.tpm / J.tempo);
+  for (const p of ['p', 'r']) {
+    $(p + 'Bpm').value = atual;
+    $(p + 'BpmNota').innerHTML = op.bpmHino[h.key] != null
+      ? `Hinário: ${h.min === h.max ? h.min : h.min + ' a ' + h.max} bpm · <button type="button" class="link" data-bpm-hinario>usar o do hinário</button>`
+      : `Andamento do hinário (${h.min === h.max ? h.min : h.min + ' a ' + h.max} bpm${op.vel !== 100 ? ', ' + op.vel + '%' : ''})`;
+  }
+  $('bContinuar').textContent = mudou ? `Recomeçar a ${atual} bpm` : 'Continuar';
+  $('bRecomecar').hidden = mudou;
+  $('bDeNovo').textContent = mudou ? `Jogar a ${atual} bpm` : 'Jogar de novo';
 }
 function mudarBpm(v) {
-  if (!Number.isFinite(v)) return;
-  op.bpm = Math.max(BPM_MIN, Math.min(BPM_MAX, Math.round(v)));
-  salvarOpcoes(); mostrarAndamento(); renderLista();
+  if (!J || !Number.isFinite(v)) return;
+  const b = Math.max(BPM_MIN, Math.min(BPM_MAX, Math.round(v)));
+  if (b === bpmHinario(J.h)) delete op.bpmHino[J.h.key]; else op.bpmHino[J.h.key] = b;
+  salvarOpcoes(); mostrarBpm(); renderLista();
 }
-document.querySelectorAll('[data-and]').forEach(b => b.addEventListener('click', () => {
-  op.andamento = b.dataset.and; salvarOpcoes(); mostrarAndamento(); renderLista();
-}));
-$('bpm').addEventListener('input', () => mudarBpm(Number($('bpm').value)));
-$('bpmNum').addEventListener('change', () => mudarBpm(Number($('bpmNum').value)));
-$('bpmMenos').addEventListener('click', () => mudarBpm(op.bpm - 1));
-$('bpmMais').addEventListener('click', () => mudarBpm(op.bpm + 1));
+for (const p of ['p', 'r']) {
+  $(p + 'BpmMenos').addEventListener('click', () => mudarBpm(bpmDe(J.h) - 1));
+  $(p + 'BpmMais').addEventListener('click', () => mudarBpm(bpmDe(J.h) + 1));
+  $(p + 'Bpm').addEventListener('change', () => mudarBpm(Number($(p + 'Bpm').value)));
+  $(p + 'BpmNota').addEventListener('click', e => {
+    if (e.target.closest('[data-bpm-hinario]') && J) { delete op.bpmHino[J.h.key]; salvarOpcoes(); mostrarBpm(); renderLista(); }
+  });
+}
+// o andamento mudou: monta o hino de novo (a partitura já está guardada)
+const bpmMudou = () => J && bpmDe(J.h) !== Math.round(J.tpm / J.tempo);
 $('estrofes').addEventListener('change', () => { op.estrofes = $('estrofes').value; salvarOpcoes(); });
 $('pausaEstrofe').addEventListener('change', () => { op.pausaEstrofe = $('pausaEstrofe').value; salvarOpcoes(); });
 $('mostrar').addEventListener('change', () => { op.mostrar = $('mostrar').value; salvarOpcoes(); });
@@ -147,7 +158,7 @@ function renderLista() {
     const r = recordes[chaveRecorde(h)];
     return `<li tabindex="0" data-key="${h.key}"><span class="num">${h.num}</span>
       <span class="tit">${h.titulo}</span><span class="pontilhado"></span>
-      <span class="meta">${h.compassos.join(' · ')} · ${bpmDe(h)} bpm${r ? `<span class="est">${estrelasTxt(r.estrelas)}</span>` : ''}</span></li>`;
+      <span class="meta">${h.compassos.join(' · ')} · ${op.bpmHino[h.key] != null ? '<b class="meu-bpm" title="BPM ajustado por você">' + bpmDe(h) + ' bpm</b>' : bpmDe(h) + ' bpm'}${r ? `<span class="est">${estrelasTxt(r.estrelas)}</span>` : ''}</span></li>`;
   }).join('') : '<li class="vazio">Nenhum hino encontrado.</li>';
 }
 $('busca').addEventListener('input', renderLista);
@@ -442,13 +453,14 @@ function alternarPausa() {
     J.gPausa = tickAgora() - ticks(1);       // ao continuar, volta 1 segundo
     J.pausado = true; silenciar();
     for (const n of J.notas) if (!n.estado) Object.assign(n, { acerto: 0, primeiro: null, cents: [] });
+    mostrarBpm();
     $('pausa').hidden = false;
   }
 }
 $('bPausa').addEventListener('click', alternarPausa);
-$('bContinuar').addEventListener('click', alternarPausa);
-$('bRecomecar').addEventListener('click', () => { if (J) comecar(); });
-$('bDeNovo').addEventListener('click', () => { if (J) comecar(); });
+$('bContinuar').addEventListener('click', () => { if (bpmMudou()) jogar(J.h); else alternarPausa(); });
+$('bRecomecar').addEventListener('click', () => { if (bpmMudou()) jogar(J.h); else if (J) comecar(); });
+$('bDeNovo').addEventListener('click', () => { if (bpmMudou()) jogar(J.h); else if (J) comecar(); });
 function sair() {
   pedido++;
   if (J) { J.fim = true; J = null; }
@@ -478,7 +490,7 @@ function terminar() {
   let det = `${perfeito} perfeitas · ${bom} boas · ${erro} erradas`;
   if (J.afinacoes.length) det += ` · afinação média: ${Math.round(J.afinacoes.reduce((a, b) => a + b, 0) / J.afinacoes.length)} cents de diferença`;
   $('rDetalhe').textContent = det;
-  $('resultado').hidden = false;
+  mostrarBpm(); $('resultado').hidden = false;
 }
 
 // ---------- Desenho ----------

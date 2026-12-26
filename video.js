@@ -27,7 +27,7 @@
     if (!INSTRUMENTOS[cfg.inst]) throw new Error('Instrumento desconhecido: ' + cfg.inst);
     // opções só desta página: nada é salvo
     Object.assign(op, {
-      inst: cfg.inst, modo: 'video', vel: cfg.vel, andamento: 'hinario', mostrar: 'ambos', estrofes: cfg.estrofes, pausaEstrofe: cfg.pausa,
+      inst: cfg.inst, modo: 'video', vel: cfg.vel, bpmHino: {}, mostrar: 'ambos', estrofes: cfg.estrofes, pausaEstrofe: cfg.pausa,
       intro: true, acomp: true, melodia: cfg.melodia === 'orgao', vozes: {},
     });
     if (cfg.voz !== null) op.vozes[cfg.inst] = Number(cfg.voz);
