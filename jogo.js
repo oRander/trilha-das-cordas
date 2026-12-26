@@ -512,9 +512,95 @@ function terminar() {
 // ---------- Desenho ----------
 function geometria(W, H) {
   // pista larga: ocupa a maior parte da tela, sem passar de 1100 px
-  const larg = Math.min(W - 16, Math.max(520, W * 0.64), 1100), x0 = (W - larg) / 2;
+  let larg = Math.min(W - 16, Math.max(520, W * 0.64), 1100), x0 = (W - larg) / 2;
   const yToque = H - Math.max(88, Math.min(132, H * 0.15));
-  return { larg, x0, faixa: larg / 4, yToque, pxSeg: (yToque - 20) / 1.8 };
+  // o braço do instrumento, ao lado: na margem direita, ou numa faixa estreita no celular
+  const margem = (W - larg) / 2;
+  let braco;
+  if (margem >= 150) {
+    const bw = MODO_VIDEO ? Math.min(320, margem - 60) : Math.min(230, margem - 44), topo = MODO_VIDEO ? H * 0.38 : Math.max(110, H * 0.17);
+    braco = { x: x0 + larg + (margem - bw) / 2, y: topo, w: bw, h: Math.min(MODO_VIDEO ? H * 0.47 : yToque - topo - 10, bw * 2.4), mini: false };
+  } else {
+    const bw = Math.max(62, Math.min(84, W * 0.18));
+    larg = W - 12 - bw - 8; x0 = 6;
+    braco = { x: x0 + larg + 8, y: 96, w: bw, h: Math.min(yToque - 110, 300), mini: true };
+  }
+  return { larg, x0, faixa: larg / 4, yToque, pxSeg: (yToque - 20) / 1.8, braco };
+}
+
+// ---------- O braço ao lado: onde pôr o dedo na próxima nota a tocar (e a seguinte, só o contorno) ----------
+// a nota "de agora" é a que está chegando na linha (ou acabou de chegar): o braço mostra antes onde o dedo vai
+function notaDoBraco(g) {
+  const N = J.notas, folga = J.tempo * 0.25;
+  let i = J.iBraco || 0;
+  const passou = n => n.t < g - Math.min(folga, n.dur * 0.5);
+  while (i > 0 && !passou(N[i - 1])) i--;
+  while (i < N.length && passou(N[i])) i++;
+  J.iBraco = i;
+  return [N[i], N[i + 1]];
+}
+function desenharBracoLado(ctx, area, g) {
+  const ins = J.ins, { x, y, w, h, mini } = area;
+  const [atual, prox] = notaDoBraco(g);
+  const e = mini ? 1 : Math.min(1.6, Math.max(1, w / 200));      // escala das letras (maior no vídeo)
+  const maxOff = ins.dedos.length - 0.4, titulo = mini ? 0 : 66 * e;
+  const topo = y + titulo + (mini ? 30 : 44 * e), base = y + h - (mini ? 0 : 22 * e);
+  const K = (base - topo) / (1 - 2 ** (-maxOff / 12));
+  const Yo = o => topo + K * (1 - 2 ** (-o / 12));
+  const posY = o => o <= 0.05 ? topo - (mini ? 13 : 17 * e) : Yo(o - 0.3);       // o dedo fica logo antes do ponto da nota
+  const xs = c => x + w * (0.16 + pistaDe(ins, c) * 0.227);
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // o que tocar agora
+  if (!mini && atual) {
+    ctx.fillStyle = '#8c8273'; ctx.font = `600 ${Math.round(11 * e)}px ${SANS}`;
+    ctx.fillText('ONDE PÔR O DEDO', x + w / 2, y + 6 * e);
+    ctx.fillStyle = '#e8dfcc'; ctx.font = `600 ${Math.round(20 * e)}px ${SERIF}`;
+    const onde = atual.alto ? `corda ${NOMES[ins.cordas[atual.corda] % 12]}, fora da 1ª posição`
+      : atual.dedo === 0 ? `corda ${NOMES[ins.cordas[atual.corda] % 12]} solta` : `${atual.dedo}º dedo na corda ${NOMES[ins.cordas[atual.corda] % 12]}`;
+    ctx.fillText(atual.nome, x + w / 2, y + 30 * e);
+    ctx.fillStyle = '#a89c89'; ctx.font = `500 ${Math.round(12 * e)}px ${SANS}`;
+    ctx.fillText(onde, x + w / 2, y + 52 * e);
+  }
+  // espelho, pestana e meios-tons
+  ctx.fillStyle = '#1f1b16';
+  ctx.beginPath(); ctx.moveTo(x + w * 0.06, topo); ctx.lineTo(x + w * 0.94, topo); ctx.lineTo(x + w, base); ctx.lineTo(x, base); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e8dfcc'; ctx.fillRect(x + w * 0.04, topo - 5, w * 0.92, 5);
+  ctx.strokeStyle = '#ffffff10'; ctx.lineWidth = 1;
+  for (let o = 1; o < maxOff; o++) { const yy = Math.round(Yo(o)) + 0.5; ctx.beginPath(); ctx.moveTo(x + w * 0.05, yy); ctx.lineTo(x + w * 0.95, yy); ctx.stroke(); }
+  for (let c = 0; c < 4; c++) {
+    const ativa = atual && atual.corda === c;
+    ctx.strokeStyle = ativa ? CORES[c] : '#8a8072'; ctx.globalAlpha = ativa ? 1 : 0.7;
+    ctx.lineWidth = (mini ? 1.6 : 2.4) - c * 0.3;
+    ctx.beginPath(); ctx.moveTo(xs(c), topo - 5); ctx.lineTo(xs(c), base); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ativa ? CORES[c] : '#a99f8f'; ctx.font = `600 ${mini ? 9 : Math.round(13 * e)}px ${SERIF}`;
+    ctx.fillText(NOMES[ins.cordas[c] % 12], xs(c), topo - (mini ? 28 : 38 * e));
+  }
+  const r = mini ? Math.min(10, w * 0.12) : Math.min(15 * e, w * 0.08);
+  const ponto = (n, cheio) => {
+    const off = n.m - ins.cordas[n.corda];
+    if (n.alto || off > maxOff) {      // acima da 1ª posição: só a seta, no fim do braço
+      ctx.fillStyle = cheio ? CORES[n.corda] : '#8a8072'; ctx.font = `700 ${Math.round(r * 1.5)}px ${SANS}`;
+      ctx.fillText('↓', xs(n.corda), base - r); return;
+    }
+    const cx = xs(n.corda), cy = posY(off);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    if (cheio) {
+      ctx.fillStyle = CORES[n.corda]; ctx.fill();
+      ctx.fillStyle = '#1d1915'; ctx.font = `800 ${Math.round(r * 1.2)}px ${SERIF}`;
+      ctx.fillText(String(n.dedo), cx, cy + 1);
+    } else {
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = CORES[n.corda]; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    }
+  };
+  if (prox && atual && (prox.m !== atual.m || prox.corda !== atual.corda)) ponto(prox, false);
+  if (atual) ponto(atual, true);
+  if (!mini) {
+    ctx.fillStyle = '#7d7365'; ctx.font = `500 ${Math.round(11 * e)}px ${SANS}`;
+    ctx.fillText('pontilhado: a nota seguinte', x + w / 2, base + 14 * e);
+  }
+  ctx.restore();
 }
 
 function avisar(l1, l2, grande = '') {
@@ -721,6 +807,8 @@ function desenhar(g) {
     ctx.fillText(e.texto, x0 + faixa * (pistaDe(J.ins, e.corda) + 0.5), yToque - cab * 0.9 - k * 34);
   }
   ctx.globalAlpha = 1;
+
+  desenharBracoLado(ctx, geometria(W, H).braco, g);
 
   // estrofe atual
   if (g >= 0 && J.part.estrofes > 1) {

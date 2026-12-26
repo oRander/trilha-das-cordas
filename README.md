@@ -25,6 +25,10 @@ Jogo de ritmo para **violino, viola, violoncelo e contrabaixo** com os hinos do 
 - Só a 1ª estrofe ou o hino inteiro, com uma pausa entre as estrofes (1 tempo, 2 tempos ou 1 compasso) e a contagem na tela para a próxima entrar
 - Pontos, combo com multiplicador (até ×4), bônus de afinação no modo microfone, estrelas e recorde por hino
 
+## Onde pôr o dedo
+
+Ao lado das pistas, um pedaço do braço do instrumento mostra o lugar exato do dedo na próxima nota: a corda, o dedo e a distância real da pestana, e em pontilhado a nota seguinte. No celular ele aparece menor, numa faixa à direita. Nos vídeos também.
+
 ## Clássicas
 
 Uma aba com temas famosos em domínio público, para tocar do mesmo jeito que os hinos:

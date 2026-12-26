@@ -134,13 +134,7 @@
       texto(ctx, b, xd + 130, y - 4, '500 21px "Public Sans"', '#a89c89');
       y += 52;
     }
-    y += 26;
-    texto(ctx, 'CORDAS', xd, y, '600 20px "Public Sans"', '#d17c86');
-    y += 44;
-    J.ins.cordas.forEach((m, k) => {
-      ctx.fillStyle = CORES[k]; ctx.fillRect(xd, y - 18 + k * 40, 16, 16);
-      texto(ctx, nomeMidi(m).replace(/-?\d+$/, ''), xd + 30, y + k * 40, '600 26px Fraunces', '#e8dfcc');
-    });
+    // as cordas e as cores aparecem no braço desenhado logo abaixo (desenharBracoLado, no jogo.js)
     texto(ctx, 'Toque junto no jogo:', xd, ALT - 96, '500 19px "Public Sans"', '#7d7365');
     texto(ctx, 'orander.github.io/trilha-das-cordas', xd, ALT - 68, '600 19px "Public Sans"', '#a89c89');
   }
